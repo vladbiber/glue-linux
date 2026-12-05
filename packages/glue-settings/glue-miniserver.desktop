@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Miniserver
-Comment=Plain console for running as a server: the lid can be closed, the screen turns off after 5 minutes
+Comment=Plain console for running as a server: the lid can be closed, the screen turns off after 5 minutes, idle for 15 minutes it sleeps and wakes over the network
 Exec=/usr/bin/glue-miniserver
 Type=Application
 DesktopNames=miniserver

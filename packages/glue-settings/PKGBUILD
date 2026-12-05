@@ -1,7 +1,7 @@
 # Maintainer: Glue Linux
 pkgname=glue-settings
 pkgver=1
-pkgrel=20
+pkgrel=21
 pkgdesc="Glue Linux performance defaults (CachyOS-Settings ported to Artix inits): sysctl, udev rules, modprobe, limits, THP oneshot, game-performance"
 arch=('any')
 url="https://github.com/vladbiber/glue-linux"
@@ -30,12 +30,13 @@ source=('70-glue.conf'
         'glue-flatpak-gl' '95-glue-flatpak-gl.hook'
         'glue-regdom' '50-glue-wifi-powersave.conf' '50-glue-bluetooth.conf' '60-glue-netlog'
         '50-glue-connectivity.conf' '50-glue-games.conf'
-        'glue-miniserver' 'glue-miniserver.desktop' 'wifi-revive')
+        'glue-miniserver' 'glue-miniserver.desktop' 'wifi-revive'
+        'glue-miniserver-wake' '50-glue-wol.conf')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
     # ----- sysctl (vendor dir; /etc stays free for the admin) -----
@@ -116,6 +117,10 @@ package() {
     install -Dm755 "$srcdir/glue-miniserver" "$pkgdir/usr/bin/glue-miniserver"
     install -Dm644 "$srcdir/glue-miniserver.desktop" \
         "$pkgdir/usr/share/glue/sessions/miniserver.desktop"
+    install -Dm755 "$srcdir/glue-miniserver-wake" \
+        "$pkgdir/usr/lib/elogind/system-sleep/glue-miniserver-wake"
+    install -Dm644 "$srcdir/50-glue-wol.conf" \
+        "$pkgdir/usr/lib/NetworkManager/conf.d/50-glue-wol.conf"
 
     # ----- runit: no elogind respawn loop after D-Bus activation -----
     install -Dm755 "$srcdir/elogind-finish" "$pkgdir/etc/runit/sv/elogind/finish"

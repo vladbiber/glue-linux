@@ -1,13 +1,15 @@
 #!/bin/sh
 # Miniserver login session: a plain console, closing the lid keeps the machine
-# running, the screen turns off after GLUE_MINISERVER_BLANK idle minutes.
+# running, the screen turns off after GLUE_MINISERVER_BLANK idle minutes and the
+# machine sleeps after GLUE_MINISERVER_SLEEP idle minutes (0 = never), woken
+# again by a magic packet over cable or Wi-Fi.
 set -u
 
 if [ "${GLUE_MINISERVER_INHIBITED:-}" != 1 ]; then
     GLUE_MINISERVER_INHIBITED=1
     export GLUE_MINISERVER_INHIBITED
     # held until the session ends; elogind never acts on the lid while it exists
-    elogind-inhibit --what=handle-lid-switch:sleep --who="Glue Miniserver" \
+    elogind-inhibit --what=handle-lid-switch --who="Glue Miniserver" \
         --why="Miniserver mode: closing the lid keeps the machine running" \
         --mode=block "$0" "$@" && exit 0
     printf '\nMiniserver could not block the lid switch (see above).\nClosing the lid would suspend the machine. Press Enter to go back.\n'
@@ -16,6 +18,9 @@ if [ "${GLUE_MINISERVER_INHIBITED:-}" != 1 ]; then
 fi
 
 minutes=${GLUE_MINISERVER_BLANK:-5}
+nap=${GLUE_MINISERVER_SLEEP:-15}
+tty=$(tty)
+log=${XDG_STATE_HOME:-$HOME/.local/state}/glue-miniserver.log
 # setterm only sends the blank codes to a terminal it knows is a VT
 TERM=linux
 export TERM
@@ -30,27 +35,65 @@ trap 'exit 0' HUP INT TERM
 # console blanking also powers the panel off (DPMS), not just black pixels
 setterm --blank "$minutes" --powerdown "$minutes" 2>/dev/null
 
-# lid closed: panel off right away instead of after the idle timeout
+net_bytes() {
+    awk 'NR > 2 { sub(/^ */, ""); split($0, f, /[: ]+/); if (f[1] != "lo") s += f[2] + f[10] } END { print s + 0 }' /proc/net/dev
+}
+
+# a key press, a CPU job, network traffic or an inbound connection (SSH, a served job)
+busy() {
+    bytes=$(net_bytes)
+    moved=$((bytes - last))
+    last=$bytes
+    [ "$moved" -gt 1048576 ] && return 0
+    seen=$(stat -c %X "$tty" 2>/dev/null || echo 0)
+    [ $(($(date +%s) - seen)) -lt 70 ] && return 0
+    awk '{ exit !($1 >= 0.5) }' /proc/loadavg && return 0
+    ss -Htan | awk '
+        { n = split($4, a, ":"); p = a[n] }
+        $1 == "LISTEN" { srv[p] = 1 }
+        $1 == "ESTAB" && $5 !~ /^(127\.|\[::1\]|\[::ffff:127\.)/ { est[p] = 1 }
+        END { for (p in est) if (p in srv) exit 0; exit 1 }'
+}
+
 lid=
 for f in /proc/acpi/button/lid/*/state; do [ -r "$f" ] && lid=$f && break; done
-if [ -n "$lid" ]; then
-    (
-        prev=open
-        while sleep 3; do
-            case $(cat "$lid" 2>/dev/null) in *closed*) now=closed ;; *) now=open ;; esac
-            [ "$now" = "$prev" ] && continue
-            prev=$now
-            if [ "$now" = closed ]; then setterm --blank force; else setterm --blank poke; fi
-        done
-    ) </dev/tty >/dev/null 2>&1 &
-    watcher=$!
-fi
+(
+    prev=open ticks=0 idle=0 last=$(net_bytes)
+    while sleep 3; do
+        # lid closed: panel off right away instead of after the idle timeout
+        if [ -n "$lid" ]; then
+            case $(cat "$lid" 2>/dev/null) in *closed*) state=closed ;; *) state=open ;; esac
+            if [ "$state" != "$prev" ]; then
+                prev=$state
+                if [ "$state" = closed ]; then setterm --blank force; else setterm --blank poke; fi
+            fi
+        fi
+        ticks=$((ticks + 1))
+        [ "$ticks" -ge 20 ] || continue
+        ticks=0
+        if busy; then idle=0; continue; fi
+        idle=$((idle + 1))
+        [ "$nap" -gt 0 ] && [ "$idle" -ge "$nap" ] || continue
+        idle=0
+        mkdir -p "${log%/*}"
+        # a sleep inhibitor held by any program keeps the machine awake
+        printf '%s sleep after %s idle minutes: %s\n' "$(date '+%F %T')" "$nap" \
+            "$(loginctl suspend 2>&1 || echo failed)" >> "$log"
+        last=$(net_bytes)
+    done
+) </dev/tty >/dev/null 2>&1 &
+watcher=$!
 
 clear
 printf 'Glue Miniserver on %s\n\n' "$(cat /etc/hostname 2>/dev/null || uname -n)"
-ip -4 -brief address 2>/dev/null | awk '$1 != "lo" && $3 { print "  " $1 "  " $3 }'
+for i in /sys/class/net/*; do
+    [ -e "$i/device" ] || continue
+    printf '  %-10s %-20s %s\n' "${i##*/}" \
+        "$(ip -4 -brief address show "${i##*/}" 2>/dev/null | awk '{ print $3 }')" "$(cat "$i/address")"
+done
 printf '\nThe lid can be closed, the machine keeps running.\n'
 printf 'The screen turns off after %s minutes without a key press.\n' "$minutes"
+[ "$nap" -gt 0 ] && printf 'After %s minutes with no activity the machine sleeps; a magic packet\nto one of the addresses above (cable or Wi-Fi) wakes it.\n' "$nap"
 printf 'Type exit to go back to the login screen.\n\n'
 
 "${SHELL:-/bin/sh}" -l
