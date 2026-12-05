@@ -1,0 +1,15 @@
+#!/bin/sh
+# Intel CNVi Wi-Fi can come up stuck after a shutdown and fail its probe with
+# -110 (no wlan0); a function reset and a new probe bring it back.
+udevadm settle -t 60 2>/dev/null
+for d in /sys/bus/pci/devices/*; do
+    case $(cat "$d/class") in 0x0280*) ;; *) continue ;; esac
+    [ -e "$d/driver" ] && continue
+    # only devices a driver exists for, i.e. its probe failed
+    [ -n "$(modprobe -R "$(cat "$d/modalias")" 2>/dev/null)" ] || continue
+    echo 1 > "$d/reset" 2>/dev/null || continue
+    sleep 1
+    echo "${d##*/}" > /sys/bus/pci/drivers_probe
+    printf '%s wifi-revive %s driver=%s\n' "$(date '+%F %T')" "${d##*/}" \
+        "$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null)" >> /var/log/glue-network.log
+done

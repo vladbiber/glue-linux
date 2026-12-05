@@ -2,6 +2,8 @@
 # glue-tuning (runit oneshot): apply THP tuning once, then idle so runsv
 # does not respawn the script in a loop
 /usr/lib/glue/keep-modules clean
+# stuck Wi-Fi card: reset and probe again once udev is done
+setsid /usr/lib/glue/wifi-revive </dev/null >/dev/null 2>&1 &
 # clock fix in the background, the network may come up later
 /usr/bin/glue-regdom
 setsid sh -c '/usr/bin/glue-timesync --wait 300; exec /usr/bin/glue-flatpak-gl' </dev/null >/dev/null 2>&1 &
