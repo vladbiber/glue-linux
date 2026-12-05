@@ -1,0 +1,57 @@
+#!/bin/sh
+# Miniserver login session: a plain console, closing the lid keeps the machine
+# running, the screen turns off after GLUE_MINISERVER_BLANK idle minutes.
+set -u
+
+if [ "${GLUE_MINISERVER_INHIBITED:-}" != 1 ]; then
+    GLUE_MINISERVER_INHIBITED=1
+    export GLUE_MINISERVER_INHIBITED
+    # held until the session ends; elogind never acts on the lid while it exists
+    elogind-inhibit --what=handle-lid-switch:sleep --who="Glue Miniserver" \
+        --why="Miniserver mode: closing the lid keeps the machine running" \
+        --mode=block "$0" "$@" && exit 0
+    printf '\nMiniserver could not block the lid switch (see above).\nClosing the lid would suspend the machine. Press Enter to go back.\n'
+    read -r _
+    exit 1
+fi
+
+minutes=${GLUE_MINISERVER_BLANK:-5}
+# setterm only sends the blank codes to a terminal it knows is a VT
+TERM=linux
+export TERM
+watcher=
+cleanup() {
+    [ -n "$watcher" ] && kill "$watcher" 2>/dev/null
+    setterm --blank 0 --powerdown 0 2>/dev/null
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+
+# console blanking also powers the panel off (DPMS), not just black pixels
+setterm --blank "$minutes" --powerdown "$minutes" 2>/dev/null
+
+# lid closed: panel off right away instead of after the idle timeout
+lid=
+for f in /proc/acpi/button/lid/*/state; do [ -r "$f" ] && lid=$f && break; done
+if [ -n "$lid" ]; then
+    (
+        prev=open
+        while sleep 3; do
+            case $(cat "$lid" 2>/dev/null) in *closed*) now=closed ;; *) now=open ;; esac
+            [ "$now" = "$prev" ] && continue
+            prev=$now
+            if [ "$now" = closed ]; then setterm --blank force; else setterm --blank poke; fi
+        done
+    ) </dev/tty >/dev/null 2>&1 &
+    watcher=$!
+fi
+
+clear
+printf 'Glue Miniserver on %s\n\n' "$(cat /etc/hostname 2>/dev/null || uname -n)"
+ip -4 -brief address 2>/dev/null | awk '$1 != "lo" && $3 { print "  " $1 "  " $3 }'
+printf '\nThe lid can be closed, the machine keeps running.\n'
+printf 'The screen turns off after %s minutes without a key press.\n' "$minutes"
+printf 'Type exit to go back to the login screen.\n\n'
+
+"${SHELL:-/bin/sh}" -l
+exit 0

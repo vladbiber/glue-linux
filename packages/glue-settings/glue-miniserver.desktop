@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Miniserver
+Comment=Plain console for running as a server: the lid can be closed, the screen turns off after 5 minutes
+Exec=/usr/bin/glue-miniserver
+Type=Application
+DesktopNames=miniserver
+X-Glue-SessionType=tty
