@@ -1,6 +1,7 @@
 """Focused tests for the graphical greeter profile."""
 
 import struct
+import os
 import subprocess
 import sys
 import tomllib
@@ -69,6 +70,34 @@ class GreeterLauncherTest(unittest.TestCase):
         self.assertIn("/usr/bin/tuigreet", _GREETER_WRAPPER_CONTENT)
         self.assertIn("--sessions /usr/share/glue/sessions",
                       _GREETER_WRAPPER_CONTENT)
+
+    def test_handheld_edition_runs_its_greeter_with_both_session_lists(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            for d in ("sys/wayland-sessions", "sys/xsessions", "glue", "bin", "run", "share"):
+                os.makedirs(f"{t}/{d}")
+            open(f"{t}/card0", "w").close()
+            open(f"{t}/edition", "w").write("handheld\n")
+            open(f"{t}/sys/wayland-sessions/glue-home.desktop", "w").write("Exec=glue-handheld-session home\n")
+            open(f"{t}/sys/wayland-sessions/hyprland.desktop", "w").write("Exec=Hyprland\n")
+            open(f"{t}/sys/xsessions/glue-gluewin.desktop", "w").write("Exec=glue-handheld-gluewin\n")
+            open(f"{t}/glue/gluewc.desktop", "w").write("X-Glue-SessionType=wayland\n")
+            stub = f"{t}/bin/glue-handheld-greeter"
+            open(stub, "w").write('#!/bin/sh\ncd "$XDG_DATA_DIRS" && ls wayland-sessions xsessions\n')
+            os.chmod(stub, 0o755)
+            script = (_GREETER_WRAPPER_CONTENT
+                      .replace("/etc/glue/edition", f"{t}/edition")
+                      .replace("/dev/dri/card*", f"{t}/card*")
+                      .replace("/usr/share/wayland-sessions", f"{t}/sys/wayland-sessions")
+                      .replace("/usr/share/xsessions", f"{t}/sys/xsessions")
+                      .replace("/usr/share/glue/sessions", f"{t}/glue")
+                      .replace("/usr/share/*", f"{t}/share/*"))
+            env = dict(os.environ, PATH=f"{t}/bin:/usr/bin:/bin", XDG_RUNTIME_DIR=f"{t}/run")
+            out = subprocess.run(["sh", "-c", script], env=env, text=True,
+                                 capture_output=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.split(), ["wayland-sessions:", "glue-home.desktop",
+                         "gluewc.desktop", "xsessions:", "glue-gluewin.desktop"])
 
     def test_wrapper_installs_wallpaper_for_each_new_session(self):
         from glue_installer.plan_greeter import _session_wrapper_content

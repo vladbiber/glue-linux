@@ -123,11 +123,18 @@ fallback() {{
     exec {_TUIGREET_COMMAND}
 }}
 
+# handheld edition: the console-style login screen instead of ReGreet
+handheld=
+[ "$(cat /etc/glue/edition 2>/dev/null)" = handheld ] &&
+    command -v glue-handheld-greeter >/dev/null 2>&1 && handheld=1
+
 if [ "${{GLUE_GREETER_FORCE_REGREET:-0}}" != 1 ] && ! ls /dev/dri/card* >/dev/null 2>&1; then
     fallback
 fi
-command -v cage >/dev/null 2>&1 || fallback
-command -v regreet >/dev/null 2>&1 || fallback
+if [ -z "$handheld" ]; then
+    command -v cage >/dev/null 2>&1 || fallback
+    command -v regreet >/dev/null 2>&1 || fallback
+fi
 
 # ReGreet discovers $XDG_DATA_DIRS/{{x,wayland-}}sessions. Build that standard
 # view from the installer's authoritative /usr/share/glue/sessions directory.
@@ -155,6 +162,16 @@ for entry in /usr/share/glue/sessions/*.desktop; do
 done
 
 export XDG_DATA_DIRS="$session_data"
+if [ -n "$handheld" ]; then
+    # plus the handheld desktops, which glue-handheld ships itself
+    for entry in /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop; do
+        kind=${{entry%/*}}
+        dst="$session_data/${{kind##*/}}/${{entry##*/}}"
+        [ -f "$entry" ] && [ ! -e "$dst" ] && grep -q '^Exec=glue-handheld-' "$entry" || continue
+        ln -s "$entry" "$dst"
+    done
+    exec glue-handheld-greeter
+fi
 export GTK_USE_PORTAL=0
 export GDK_DEBUG=no-portals
 exec dbus-run-session cage -s -mlast -d -- regreet

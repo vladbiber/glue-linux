@@ -10,7 +10,8 @@ url="https://github.com/vladbiber/glue-linux"
 license=('GPL-3.0-or-later')
 depends=('gluewc' 'quickshell' 'wtype' 'grim' 'python' 'brightnessctl' 'wireplumber'
          'networkmanager' 'noto-fonts')
-optdepends=('steam: games on the home screen'
+optdepends=('greetd: the console-style login screen'
+            'steam: games on the home screen'
             'gamescope: Steam Gaming Mode session'
             'gluewin: Windows-style session with the controller as mouse'
             'foot: terminal used by the desktops when no other is installed'
@@ -51,6 +52,10 @@ package() {
     install -Dm644 -t "$data/wallpapers" "$h"/wallpapers/*.jpg
     install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" "$h"/session/wayland-sessions/*.desktop
     install -Dm644 -t "$pkgdir/usr/share/xsessions" "$h"/session/xsessions/*.desktop
+    install -Dm644 -t "$data/greeter" "$h"/greeter/{greeter,Keyboard}.qml "$h"/greeter/gluewc.conf "$h"/greeter/greetd-config.toml
+    install -Dm755 -t "$pkgdir/usr/bin" "$h/greeter/glue-handheld-greeter"
+    install -Dm644 "$startdir/sysusers.conf" "$pkgdir/usr/lib/sysusers.d/glue-handheld.conf"
+    install -Dm644 "$startdir/tmpfiles.conf" "$pkgdir/usr/lib/tmpfiles.d/glue-handheld.conf"
     install -Dm644 "$srcdir/70-glue-uinput.rules" "$pkgdir/usr/lib/udev/rules.d/70-glue-uinput.rules"
     install -Dm644 "$srcdir/glue-handheld-modules.conf" "$pkgdir/usr/lib/modules-load.d/glue-handheld.conf"
     # hhd ships only systemd units
