@@ -24,6 +24,10 @@ ShellRoot {
     property bool asked: false      // greetd waits on prompt
     property var pending: null      // typed before a session existed, sent at its first prompt
     property string message: ""
+    // the current window's password field and keyboard, set by the window itself
+    property Item field: null
+    property Item kb: null
+    property bool failed: false     // the wrong-password message stays over greetd's reply to the cancel
     onMessageChanged: if (message) console.log("greeter: says " + message)
 
     readonly property var user: users[sel] ?? null
@@ -58,11 +62,11 @@ ShellRoot {
             message = "No desktop is installed";
             return;
         }
-        message = prompt = field.text = "";
+        message = prompt = root.field.text = "";
         echo = checking = asked = false;
-        kb.row = 1;
-        kb.col = 0;
-        kb.shift = kb.symbols = false;
+        root.kb.row = 1;
+        root.kb.col = 0;
+        root.kb.shift = root.kb.symbols = false;
         mode = "password";
     }
     // session starts on submit, not on A: Quickshell would read a pending cancel's success as a login
@@ -70,12 +74,13 @@ ShellRoot {
         if (checking)
             return;
         checking = true;
+        failed = false;
         message = "";
         if (asked) {
             asked = false;
-            Greetd.respond(field.text);
+            Greetd.respond(root.field.text);
         } else {
-            pending = field.text;
+            pending = root.field.text;
             Greetd.createSession(user.name);
         }
     }
@@ -83,7 +88,7 @@ ShellRoot {
         if (Greetd.state !== GreetdState.Inactive)
             Greetd.cancelSession();
         mode = "users";
-        message = prompt = field.text = "";
+        message = prompt = root.field.text = "";
         checking = asked = false;
         pending = null;
     }
@@ -174,17 +179,18 @@ ShellRoot {
                 root.prompt = text.replace(/:\s*$/, "");
                 root.echo = echoResponse;
                 root.checking = false;
-                field.text = "";
-                field.forceActiveFocus();
+                root.field.text = "";
+                root.field.forceActiveFocus();
             } else if (text) {
                 root.message = text;
             }
         }
         function onAuthFailure() {
             root.message = "Wrong password, try again";
+            root.failed = true;
             root.checking = root.asked = false;
             root.pending = null;
-            field.text = "";
+            root.field.text = "";
         }
         function onReadyToLaunch() {
             root.mode = "busy";
@@ -193,7 +199,10 @@ ShellRoot {
             launchTimer.start();
         }
         // greetd has already dropped the session
+        // after an auth error Quickshell cancels, and greetd answers that with an error of its own
         function onError(text) {
+            if (root.failed)
+                return;
             root.mode = "password";
             root.checking = root.asked = false;
             root.pending = null;
@@ -218,7 +227,7 @@ ShellRoot {
                 if (dir === "left" || dir === "right")
                     root.sel = Math.max(0, Math.min(root.users.length - 1, root.sel + (dir === "left" ? -1 : 1)));
             } else if (root.mode === "password") {
-                kb.move(dir);
+                root.kb.move(dir);
             } else if (root.mode === "sessions" || root.mode === "power") {
                 const n = root.mode === "sessions" ? root.sessions.length : 2;
                 if (dir === "up" || dir === "down")
@@ -243,12 +252,12 @@ ShellRoot {
                     root.mode = "users";
                 break;
             case "password":
-                if (b === "b" && !field.text)
+                if (b === "b" && !root.field.text)
                     root.back();
                 else if (b === "start")
                     root.submit();
                 else if (!root.checking)
-                    kb.press(b);
+                    root.kb.press(b);
                 break;
             }
         }
@@ -311,346 +320,356 @@ ShellRoot {
         }
     }
 
-    PanelWindow {
-        id: win
-        readonly property real u: Math.min(width / 1280, height / 800)
+    // wlroots 0.20 drops the screen on a VT switch and makes a new one: rebuild the window on it
+    Variants {
+        model: Quickshell.screens.length ? [Quickshell.screens[0]] : []
+        Scope {
+            id: on
+            required property var modelData
+            PanelWindow {
+                id: win
+                screen: on.modelData
+                Component.onCompleted: { root.field = field; root.kb = kb; }
+                readonly property real u: Math.min(width / 1280, height / 800)
 
-        anchors { left: true; right: true; top: true; bottom: true }
-        color: root.bg
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "glue-greeter"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+                anchors { left: true; right: true; top: true; bottom: true }
+                color: root.bg
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.namespace: "glue-greeter"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#11141a" }
-                GradientStop { position: 1; color: root.bg }
-            }
-        }
-
-        // a tap beside an open list closes it
-        TapHandler {
-            enabled: root.mode === "sessions" || root.mode === "power"
-            onTapped: root.mode = "users"
-        }
-
-        Item {
-            id: home
-            anchors.fill: parent
-            focus: root.mode !== "password"
-            opacity: root.mode === "users" ? 1 : root.mode === "sessions" || root.mode === "power" ? 0.4 : 0
-            // visible at once, as hidden items cannot take keyboard focus
-            visible: opacity > 0 || focus
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-            Keys.onPressed: e => e.accepted = Pad.key(e)
-
-            Column {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.13
-                spacing: 2 * win.u
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatTime(clock.date, "HH:mm")
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: 116 * win.u
-                    font.weight: Font.Light
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#11141a" }
+                        GradientStop { position: 1; color: root.bg }
+                    }
                 }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDate(clock.date, "dddd, d MMMM")
-                    color: Theme.subtext
-                    font.family: Theme.font
-                    font.pixelSize: 22 * win.u
-                }
-            }
 
-            // shortcut: one row, fits about seven users at 1280 px; scroll it when a device has more
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.5
-                spacing: 44 * win.u
-                Repeater {
-                    model: root.users
+                // a tap beside an open list closes it
+                TapHandler {
+                    enabled: root.mode === "sessions" || root.mode === "power"
+                    onTapped: root.mode = "users"
+                }
+
+                Item {
+                    id: home
+                    anchors.fill: parent
+                    focus: root.mode !== "password"
+                    opacity: root.mode === "users" ? 1 : root.mode === "sessions" || root.mode === "power" ? 0.4 : 0
+                    // visible at once, as hidden items cannot take keyboard focus
+                    visible: opacity > 0 || focus
+                    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    Keys.onPressed: e => e.accepted = Pad.key(e)
+
                     Column {
-                        id: tile
-                        required property var modelData
-                        required property int index
-                        readonly property bool current: index === root.sel
-                        spacing: 18 * win.u
-                        opacity: current ? 1 : 0.42
-                        scale: current ? 1 : 0.88
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        Item {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 148 * win.u
-                            height: width
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: "transparent"
-                                border.color: Theme.accent
-                                border.width: 3 * win.u
-                                opacity: tile.current ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 200 } }
-                            }
-                            Avatar {
-                                anchors.centerIn: parent
-                                user: tile.modelData
-                                size: 128 * win.u
-                            }
-                        }
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height * 0.13
+                        spacing: 2 * win.u
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.modelData.full
+                            text: Qt.formatTime(clock.date, "HH:mm")
                             color: Theme.text
                             font.family: Theme.font
-                            font.pixelSize: 21 * win.u
+                            font.pixelSize: 116 * win.u
+                            font.weight: Font.Light
                         }
-                        TapHandler {
-                            enabled: root.mode === "users"
-                            onTapped: {
-                                root.sel = tile.index;
-                                root.login();
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: Qt.formatDate(clock.date, "dddd, d MMMM")
+                            color: Theme.subtext
+                            font.family: Theme.font
+                            font.pixelSize: 22 * win.u
+                        }
+                    }
+
+                    // shortcut: one row, fits about seven users at 1280 px; scroll it when a device has more
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height * 0.5
+                        spacing: 44 * win.u
+                        Repeater {
+                            model: root.users
+                            Column {
+                                id: tile
+                                required property var modelData
+                                required property int index
+                                readonly property bool current: index === root.sel
+                                spacing: 18 * win.u
+                                opacity: current ? 1 : 0.42
+                                scale: current ? 1 : 0.88
+                                Behavior on opacity { NumberAnimation { duration: 200 } }
+                                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                Item {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 148 * win.u
+                                    height: width
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: width / 2
+                                        color: "transparent"
+                                        border.color: Theme.accent
+                                        border.width: 3 * win.u
+                                        opacity: tile.current ? 1 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                                    }
+                                    Avatar {
+                                        anchors.centerIn: parent
+                                        user: tile.modelData
+                                        size: 128 * win.u
+                                    }
+                                }
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: tile.modelData.full
+                                    color: Theme.text
+                                    font.family: Theme.font
+                                    font.pixelSize: 21 * win.u
+                                }
+                                TapHandler {
+                                    enabled: root.mode === "users"
+                                    onTapped: {
+                                        root.sel = tile.index;
+                                        root.login();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height * 0.83
+                        text: root.message
+                        color: root.danger
+                        font.family: Theme.font
+                        font.pixelSize: 17 * win.u
+                    }
+
+                    Row {
+                        x: 36 * win.u
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 30 * win.u
+                        spacing: 10 * win.u
+                        Hint { label: "X"; u: win.u }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Power"
+                            color: Theme.subtext
+                            font.family: Theme.font
+                            font.pixelSize: 16 * win.u
+                        }
+                        TapHandler { onTapped: root.openList("power") }
+                    }
+
+                    Row {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 36 * win.u
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 30 * win.u
+                        spacing: 10 * win.u
+                        visible: !!root.session
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.session?.name ?? ""
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: 16 * win.u
+                        }
+                        Hint { label: "Y"; u: win.u }
+                        TapHandler { onTapped: root.openList("sessions") }
+                    }
+                }
+
+                Rectangle {
+                    id: menu
+                    readonly property bool open: root.mode === "sessions" || root.mode === "power"
+                    readonly property var items: root.mode === "power" ? root.powerItems : root.sessions
+                    property bool atRight: true
+                    onOpenChanged: if (open) atRight = root.mode === "sessions"
+
+                    x: atRight ? parent.width - width - 28 * win.u : 28 * win.u
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 74 * win.u
+                    width: 300 * win.u
+                    height: Math.min(list.contentHeight, parent.height * 0.55) + 16 * win.u
+                    radius: 18 * win.u
+                    color: Theme.panel
+                    opacity: open ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                    ListView {
+                        id: list
+                        anchors.fill: parent
+                        anchors.margins: 8 * win.u
+                        clip: true
+                        model: menu.items
+                        currentIndex: root.pick
+                        highlightMoveDuration: 120
+                        highlight: Rectangle { radius: 12 * win.u; color: Theme.accent }
+                        delegate: Item {
+                            id: row
+                            required property var modelData
+                            required property int index
+                            readonly property bool current: ListView.isCurrentItem
+                            width: list.width
+                            height: 46 * win.u
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: 16 * win.u
+                                width: parent.width - 48 * win.u
+                                elide: Text.ElideRight
+                                text: row.modelData.name
+                                color: row.current ? Theme.accentText : Theme.text
+                                font.family: Theme.font
+                                font.pixelSize: 16 * win.u
+                            }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: 18 * win.u
+                                width: 8 * win.u
+                                height: width
+                                radius: width / 2
+                                color: row.current ? Theme.accentText : Theme.accent
+                                visible: row.modelData.id === root.session?.id
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    root.pick = row.index;
+                                    root.choose();
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height * 0.83
-                text: root.message
-                color: root.danger
-                font.family: Theme.font
-                font.pixelSize: 17 * win.u
-            }
+                Item {
+                    id: auth
+                    anchors.fill: parent
+                    opacity: root.mode === "password" || root.mode === "busy" ? 1 : 0
+                    visible: opacity > 0 || root.mode === "password"
+                    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-            Row {
-                x: 36 * win.u
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 30 * win.u
-                spacing: 10 * win.u
-                Hint { label: "X"; u: win.u }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Power"
-                    color: Theme.subtext
-                    font.family: Theme.font
-                    font.pixelSize: 16 * win.u
-                }
-                TapHandler { onTapped: root.openList("power") }
-            }
-
-            Row {
-                anchors.right: parent.right
-                anchors.rightMargin: 36 * win.u
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 30 * win.u
-                spacing: 10 * win.u
-                visible: !!root.session
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.session?.name ?? ""
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: 16 * win.u
-                }
-                Hint { label: "Y"; u: win.u }
-                TapHandler { onTapped: root.openList("sessions") }
-            }
-        }
-
-        Rectangle {
-            id: menu
-            readonly property bool open: root.mode === "sessions" || root.mode === "power"
-            readonly property var items: root.mode === "power" ? root.powerItems : root.sessions
-            property bool atRight: true
-            onOpenChanged: if (open) atRight = root.mode === "sessions"
-
-            x: atRight ? parent.width - width - 28 * win.u : 28 * win.u
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 74 * win.u
-            width: 300 * win.u
-            height: Math.min(list.contentHeight, parent.height * 0.55) + 16 * win.u
-            radius: 18 * win.u
-            color: Theme.panel
-            opacity: open ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
-
-            ListView {
-                id: list
-                anchors.fill: parent
-                anchors.margins: 8 * win.u
-                clip: true
-                model: menu.items
-                currentIndex: root.pick
-                highlightMoveDuration: 120
-                highlight: Rectangle { radius: 12 * win.u; color: Theme.accent }
-                delegate: Item {
-                    id: row
-                    required property var modelData
-                    required property int index
-                    readonly property bool current: ListView.isCurrentItem
-                    width: list.width
-                    height: 46 * win.u
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 16 * win.u
-                        width: parent.width - 48 * win.u
-                        elide: Text.ElideRight
-                        text: row.modelData.name
-                        color: row.current ? Theme.accentText : Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: 16 * win.u
-                    }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.right: parent.right
-                        anchors.rightMargin: 18 * win.u
-                        width: 8 * win.u
-                        height: width
-                        radius: width / 2
-                        color: row.current ? Theme.accentText : Theme.accent
-                        visible: row.modelData.id === root.session?.id
-                    }
-                    TapHandler {
-                        onTapped: {
-                            root.pick = row.index;
-                            root.choose();
+                    Column {
+                        id: card
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: Math.max(24 * win.u, (backHint.y - height) / 2)
+                        spacing: 12 * win.u
+                        Avatar {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            user: root.user
+                            size: 96 * win.u
+                        }
+                        Column {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: 2 * win.u
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.user?.full ?? ""
+                                color: Theme.text
+                                font.family: Theme.font
+                                font.pixelSize: 24 * win.u
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.session?.name ?? ""
+                                color: Theme.subtext
+                                font.family: Theme.font
+                                font.pixelSize: 16 * win.u
+                            }
+                        }
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 380 * win.u
+                            height: 54 * win.u
+                            radius: height / 2
+                            color: Theme.card
+                            // not activeFocus: a pad-only device has no keyboard, so the window never gets it
+                            border.color: root.checking ? "transparent" : Theme.accent
+                            border.width: 2 * win.u
+                            opacity: root.mode === "busy" ? 0 : root.checking ? 0.6 : 1
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
+                            TextInput {
+                                id: field
+                                anchors.fill: parent
+                                anchors.leftMargin: 24 * win.u
+                                anchors.rightMargin: 24 * win.u
+                                verticalAlignment: TextInput.AlignVCenter
+                                horizontalAlignment: TextInput.AlignHCenter
+                                focus: root.mode === "password"
+                                readOnly: root.checking
+                                echoMode: root.echo ? TextInput.Normal : TextInput.Password
+                                passwordCharacter: "●"
+                                color: Theme.text
+                                selectionColor: Theme.accent
+                                font.family: Theme.font
+                                font.pixelSize: 20 * win.u
+                                font.letterSpacing: root.echo ? 0 : 4 * win.u
+                                Keys.onReturnPressed: root.submit()
+                                Keys.onEnterPressed: root.submit()
+                                Keys.onEscapePressed: root.back()
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !field.text
+                                    text: root.prompt || "Password"
+                                    color: Theme.subtext
+                                    font.family: Theme.font
+                                    font.pixelSize: 18 * win.u
+                                }
+                            }
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: root.message || " "
+                            color: root.danger
+                            font.family: Theme.font
+                            font.pixelSize: 16 * win.u
                         }
                     }
-                }
-            }
-        }
 
-        Item {
-            id: auth
-            anchors.fill: parent
-            opacity: root.mode === "password" || root.mode === "busy" ? 1 : 0
-            visible: opacity > 0 || root.mode === "password"
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-            Column {
-                id: card
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.max(24 * win.u, (backHint.y - height) / 2)
-                spacing: 12 * win.u
-                Avatar {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    user: root.user
-                    size: 96 * win.u
-                }
-                Column {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 2 * win.u
-                    Text {
+                    // B goes back from an empty field, as on the pad
+                    Row {
+                        id: backHint
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.user?.full ?? ""
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: 24 * win.u
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.session?.name ?? ""
-                        color: Theme.subtext
-                        font.family: Theme.font
-                        font.pixelSize: 16 * win.u
-                    }
-                }
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 380 * win.u
-                    height: 54 * win.u
-                    radius: height / 2
-                    color: Theme.card
-                    // not activeFocus: a pad-only device has no keyboard, so the window never gets it
-                    border.color: root.checking ? "transparent" : Theme.accent
-                    border.width: 2 * win.u
-                    opacity: root.mode === "busy" ? 0 : root.checking ? 0.6 : 1
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                    TextInput {
-                        id: field
-                        anchors.fill: parent
-                        anchors.leftMargin: 24 * win.u
-                        anchors.rightMargin: 24 * win.u
-                        verticalAlignment: TextInput.AlignVCenter
-                        horizontalAlignment: TextInput.AlignHCenter
-                        focus: root.mode === "password"
-                        readOnly: root.checking
-                        echoMode: root.echo ? TextInput.Normal : TextInput.Password
-                        passwordCharacter: "●"
-                        color: Theme.text
-                        selectionColor: Theme.accent
-                        font.family: Theme.font
-                        font.pixelSize: 20 * win.u
-                        font.letterSpacing: root.echo ? 0 : 4 * win.u
-                        Keys.onReturnPressed: root.submit()
-                        Keys.onEnterPressed: root.submit()
-                        Keys.onEscapePressed: root.back()
+                        anchors.bottom: kb.top
+                        anchors.bottomMargin: 16 * win.u
+                        spacing: 10 * win.u
+                        opacity: root.mode === "busy" ? 0 : 1
+                        Hint { label: "B"; u: win.u }
                         Text {
-                            anchors.centerIn: parent
-                            visible: !field.text
-                            text: root.prompt || "Password"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: field.text ? "Delete" : "Back"
                             color: Theme.subtext
                             font.family: Theme.font
-                            font.pixelSize: 18 * win.u
+                            font.pixelSize: 16 * win.u
                         }
+                        TapHandler { onTapped: field.text ? kb.type("back") : root.back() }
+                    }
+
+                    Keyboard {
+                        id: kb
+                        target: field
+                        u: win.u
+                        width: Math.min(parent.width - 48 * win.u, 1100 * win.u)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 24 * win.u
+                        opacity: root.mode === "busy" ? 0 : 1
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                        onSubmit: root.submit()
                     }
                 }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.message || " "
-                    color: root.danger
-                    font.family: Theme.font
-                    font.pixelSize: 16 * win.u
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                    opacity: root.mode === "busy" ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 240 } }
                 }
             }
-
-            // B goes back from an empty field, as on the pad
-            Row {
-                id: backHint
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: kb.top
-                anchors.bottomMargin: 16 * win.u
-                spacing: 10 * win.u
-                opacity: root.mode === "busy" ? 0 : 1
-                Hint { label: "B"; u: win.u }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: field.text ? "Delete" : "Back"
-                    color: Theme.subtext
-                    font.family: Theme.font
-                    font.pixelSize: 16 * win.u
-                }
-                TapHandler { onTapped: field.text ? kb.type("back") : root.back() }
-            }
-
-            Keyboard {
-                id: kb
-                target: field
-                u: win.u
-                width: Math.min(parent.width - 48 * win.u, 1100 * win.u)
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 24 * win.u
-                opacity: root.mode === "busy" ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-                onSubmit: root.submit()
-            }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            color: "black"
-            opacity: root.mode === "busy" ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240 } }
         }
     }
 }

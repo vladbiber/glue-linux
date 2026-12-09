@@ -38,8 +38,8 @@ fake() {
 }
 qlog() { grep -c "$1" "$HH_W/qs.log"; }
 sent() { grep -c "$2" "$T/$1"; }
-# Quickshell cancels the session itself after an auth error, and greetd's reply to that reads to it as unexpected
-known='"error_type": "auth_error"|Received unexpected greetd response "\{\\"type\\": \\"success\\"\}"'
+# Quickshell cancels the session itself after an auth error, and greetd answers that cancel with an error
+known='"error_type": "auth_error"|unable to send message: Connection refused'
 # glue: g l u e from q, where every login starts
 glue() {
 	hh_pad down; for i in 1 2 3 4; do hh_pad right; done; hh_pad a
@@ -61,6 +61,7 @@ ok "desktop choice saved for bob"       'grep -q "\"bob\": \"x11/glue-gluewin\""
 hh_pad a; ok "A opens the password screen, no session yet" '[ ! -s "$T/greetd1.log" ]'
 hh_pad a; hh_pad start; sleep 0.5; hh_shot greeter-wrong >/dev/null
 ok "wrong password shows an error"      '[ $(qlog "greeter: says Wrong password") = 1 ] && [ $(sent greetd1.log "\"response\": \"q\"") = 1 ]'
+ok "not greetd's reply to the cancel"    '[ $(qlog "greeter: says unable") = 0 ] && [ $(sent greetd1.log cancel_session) -ge 1 ]'
 glue; hh_shot greeter-typed >/dev/null; hh_pad start; sleep 1
 ok "right password starts the session"  '[ $(sent greetd1.log "\"response\": \"glue\"") = 1 ]'
 ok "X desktop goes through startx"      'grep -q "\"cmd\": \[\"startx\", \"/usr/bin/env\", \"glue-handheld-gluewin\"\], \"env\": \[\"XDG_SESSION_TYPE=x11\"\]" "$T/greetd1.log"'

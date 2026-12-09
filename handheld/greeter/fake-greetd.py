@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A stand-in greetd for the bench: speaks greetd's IPC on a unix socket and
 wants the password "glue" for every user. Each request is logged as one JSON
-line. Like greetd, any error response cancels the session.
+line. Like greetd, any error response cancels the session, and a cancel after
+an auth error fails the way greetd's does once its session worker is gone.
 
 usage: fake-greetd.py SOCKET [LOG]
 """
@@ -32,6 +33,7 @@ class Handler(socketserver.BaseRequestHandler):
 
     def handle(self):
         user, state = None, None  # state: password, ready, started
+        gone = False  # the last answer was an auth error
         while True:
             try:
                 req = json.loads(self.recv(struct.unpack("=I", self.recv(4))[0]))
@@ -52,10 +54,13 @@ class Handler(socketserver.BaseRequestHandler):
                     resp = error("auth_error", "pam_authenticate: AUTH_ERR")
             elif kind == "start_session" and state == "ready":
                 state, resp = "started", {"type": "success"}
+            elif kind == "cancel_session" and gone:
+                resp = error("error", "unable to send message: Connection refused (os error 111)")
             elif kind == "cancel_session":
                 user, state, resp = None, None, {"type": "success"}
             else:
                 resp = error("error", f"unexpected {kind}")
+            gone = resp.get("error_type") == "auth_error"
             if resp["type"] == "error":
                 user, state = None, None
             self.send(resp)
