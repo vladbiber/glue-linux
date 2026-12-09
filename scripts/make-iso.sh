@@ -82,7 +82,7 @@ for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-secu
     echo "    -- $pkg"
     rm -f "$REPO/$pkg"-[0-9r]*.pkg.tar.zst "$REPO/$pkg"-[0-9r]*.pkg.tar.zst.sig
     # a rebuild with the same version must not meet the old copy in the cache
-    rm -f /var/cache/pacman/pkg/"$pkg"-[0-9r]*.pkg.tar.zst
+    rm -f /var/cache/pacman/pkg/"$pkg"-[0-9r]*.pkg.tar.zst /var/cache/pacman/pkg/"$pkg"-[0-9r]*.pkg.tar.zst.sig
     ( cd "$ROOT/packages/$pkg" && \
       sudo -u builder --preserve-env=GLUEWC_SRC,GLUEMAC_SRC,MACSHELL_SRC makepkg -f --syncdeps --noconfirm --skippgpcheck )
     cp "$ROOT/packages/$pkg"/*.pkg.tar.zst "$REPO"/ 2>/dev/null || true
@@ -101,7 +101,8 @@ fi
 # a same-version rebuild from an earlier run must not be installed from the cache
 for f in "$REPO"/*.pkg.tar.zst; do
     c=/var/cache/pacman/pkg/${f##*/}
-    [ -f "$c" ] && ! cmp -s "$f" "$c" && rm -f "$c" "$c.sig"
+    # a stale .sig next to an identical package fails the check too
+    { [ -f "$c" ] && ! cmp -s "$f" "$c"; } || { [ -f "$c.sig" ] && ! cmp -s "$f.sig" "$c.sig"; } && rm -f "$c" "$c.sig"
 done
 
 # make the [glue] repo visible to buildiso's pacman

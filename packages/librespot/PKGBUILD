@@ -2,12 +2,12 @@
 # Spotify Connect client; spotc plays through it (pipe backend).
 pkgname=librespot
 pkgver=0.8.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Open source client library and player for Spotify"
 arch=('x86_64')
 url="https://github.com/librespot-org/librespot"
 license=('MIT')
-depends=('alsa-lib' 'gcc-libs' 'glibc')
+depends=('alsa-lib' 'gcc-libs' 'glibc' 'openssl-3')
 makedepends=('rust' 'git')
 source=("git+https://github.com/librespot-org/librespot.git#tag=v$pkgver")
 sha256sums=('SKIP')
@@ -19,6 +19,8 @@ prepare() {
 
 build() {
     cd "$pkgname"
+    # openssl-sys 0.9.111 refuses OpenSSL 4; Artix keeps 3 as openssl-3
+    export PKG_CONFIG_PATH=/usr/lib/openssl-3/pkgconfig
     cargo build --frozen --release
 }
 
