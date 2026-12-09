@@ -15,6 +15,10 @@ Singleton {
     signal home(string kind)        // tap double hold prev next release
     signal action(string name)      // from binds: quickmenu keyboard ...
 
+    // what was in front when the event came in; listeners gate on this, not
+    // Session.front, so a press that changes the front doesn't also reach the new one
+    property string front: ""
+
     property int pads: 0
     property bool mouse: false
     // while our UI is in front, games do not see the presses
@@ -27,6 +31,7 @@ Singleton {
     }
 
     function handle(line) {
+        front = Session.front;
         const sp = line.indexOf(" ");
         const cmd = sp < 0 ? line : line.slice(0, sp);
         const arg = sp < 0 ? "" : line.slice(sp + 1);
@@ -45,6 +50,7 @@ Singleton {
     function key(event) {
         if (event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down))
             return true;
+        front = Session.front;
         switch (event.key) {
         case Qt.Key_Up: nav("up"); return true;
         case Qt.Key_Down: nav("down"); return true;

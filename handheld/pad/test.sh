@@ -37,6 +37,7 @@ a 2 255; a 2 0;                         mark trigger
 k 316 1; k 308 1; k 308 0; k 316 0; sleep 0.4; mark bind
 k 294 1; k 294 0;                       mark single
 k 314 1; k 315 1; k 315 0; k 314 0;     mark cmd 0.3
+echo "record 1" >&3; sleep 0.1; k 316 1; k 308 1; a 17 -1; a 17 0; k 308 0; k 316 0; sleep 0.1; echo "record 0" >&3; mark record 0.15
 echo "mouse 1" >&3; sleep 0.1; k 304 1; k 304 0; echo "mouse 0" >&3; mark mouse 0.15
 echo "home+a = @x" > "$W/binds.conf";   mark reload 0.3
 
@@ -53,7 +54,8 @@ ok "analog trigger"           '[ "$(between hat trigger | tr "\n" ,)" = "press l
 ok "home+y bind, no home tap" '[ "$(between trigger bind)" = "action keyboard" ]'
 ok "single button bind"       '[ "$(between bind single)" = "action quickmenu" ]'
 ok "command bind runs"        '[ -e "$W/ran" ]'
-ok "mouse mode clicks"        '[ "$(between cmd mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,mouse 0," ]'
+ok "record: raw presses, no binds" '[ "$(between cmd record | tr "\n" ,)" = "record 1,press home,press y,press up,release up,release y,release home,record 0," ]'
+ok "mouse mode clicks"        '[ "$(between record mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,mouse 0," ]'
 ok "binds reload on save"     '[ "$(between mouse reload)" = "binds 1" ]'
 kill -0 $PID 2>/dev/null; ok "still running" '[ $? -eq 0 ]'
 [ $fails -eq 0 ] && echo "all passed" || { cat "$W/out"; cat "$W/err"; }

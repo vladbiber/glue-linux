@@ -72,6 +72,8 @@ hh_stubs() {
 		case "$t \$*" in
 		"brightnessctl -m"*) echo "panel,backlight,600,60%,1000";;
 		nmcli*general*) echo connected; echo "yes:72:Bench Wifi";;
+		nmcli*SECURITY*) printf 'yes:72:WPA2:Bench Wifi\nno:58:WPA2:Cafe Corner\nno:31::Library Guest\n';;
+		nmcli*"connection show"*) echo "Bench Wifi:802-11-wireless";;
 		esac
 		exit 0
 		STUB
@@ -119,7 +121,7 @@ hh_start() {
 	export HH_SOCK=$SOCK HH_W=$W
 	env HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_STATE_HOME="$W/state" XDG_DATA_HOME="$W/home/.local/share" XDG_DATA_DIRS="$W/share" WAYLAND_DISPLAY="$SOCK" DISPLAY= \
 		QT_QPA_PLATFORM=wayland QML_IMPORT_PATH="$HH/qml" PATH="$W/bin:$HH/bin:$HH/pad:$PATH" PIPEWIRE_REMOTE=glue-hh-none \
-		HYPRLAND_INSTANCE_SIGNATURE="gluewc-$SOCK" GLUE_PAD="$HH/pad/glue-pad" GLUE_PAD_ARGS="-t $W/pad" GLUE_HANDHELD_DRYRUN=1 \
+		HYPRLAND_INSTANCE_SIGNATURE="gluewc-$SOCK" GLUE_PAD="$HH/pad/glue-pad" GLUE_PAD_ARGS="-t $W/pad" GLUE_HANDHELD_DRYRUN=1 GLUE_HANDHELD_DATA="$HH" \
 		qs -p "$shell" >"$W/qs.log" 2>&1 &
 	HH_QS=$!
 	HH_PIDS="$HH_PIDS $HH_QS"

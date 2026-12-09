@@ -9,3 +9,7 @@ singleton Theme 1.0 Theme.qml
 Osk 1.0 Osk.qml
 QuickMenu 1.0 QuickMenu.qml
 SettingsPanel 1.0 SettingsPanel.qml
+singleton Binds 1.0 Binds.qml
+internal PanelItem PanelItem.qml
+internal PanelNav PanelNav.qml
+internal PadHint PadHint.qml

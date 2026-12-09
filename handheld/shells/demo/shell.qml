@@ -6,6 +6,10 @@ import Quickshell.Wayland
 import GlueHandheld
 
 ShellRoot {
+    // tests/panels-test.sh reads this from qs.log
+    readonly property string benchState: "front " + Session.front + " settings " + Session.settings + " mouse " + Pad.mouse
+    onBenchStateChanged: console.log("glue-handheld: " + benchState)
+
     PanelWindow {
         id: home
         property int sel: 0
@@ -17,11 +21,12 @@ ShellRoot {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "glue-home"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        // only the front layer may hold the keyboard; gluewc gives it to the oldest one asking
+        WlrLayershell.keyboardFocus: Session.front === "home" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         Connections {
             target: Pad
-            enabled: Session.front === "home"
+            enabled: Pad.front === "home"
             function onNav(d) {
                 if (d === "left" || d === "right")
                     home.sel = Math.max(0, Math.min(home.items.length - 1, home.sel + (d === "left" ? -1 : 1)));
@@ -30,6 +35,14 @@ ShellRoot {
                 if (b === "a")
                     Apps.launch(home.items[home.sel]);
             }
+        }
+        Image {
+            anchors.fill: parent
+            visible: source != ""
+            source: Settings.data.wallpaper ? "file://" + Settings.data.wallpaper : ""
+            sourceSize.width: home.width
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
         }
         Item {
             anchors.fill: parent

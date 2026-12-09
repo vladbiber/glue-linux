@@ -4,7 +4,10 @@
  *
  * stdout: ready | pad add NAME | pad remove | press B | release B | nav DIR
  *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
- * stdin:  grab 0|1 | mouse 0|1
+ *         grab 0|1 | record 0|1
+ * stdin:  grab 0|1 | mouse 0|1 | record 0|1
+ * record:  every button, home and the d-pad included, prints press/release and
+ *          nothing else happens (no binds, no home logic): for recording binds.
  * binds:  ~/.config/glue-pad/binds.conf, "home+y = command" or "qam = @action" */
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -51,13 +54,13 @@ struct dev {
 
 static struct dev devs[MAXDEV];
 static int ndev, cnt[NBTN];
-static unsigned held, sent;
+static unsigned held, sent, recsent;
 static int hstate, rep = -1;
 static long hdeadline, repat, mousetick;
 static struct { unsigned mask; char *cmd; } binds[MAXBIND];
 static int nbind;
 static char cfgdir[512], cfgpath[512];
-static int grab, mouse, ufd = -1, testmode;
+static int grab, mouse, rec, ufd = -1, testmode;
 static float accx, accy, accs;
 /* mouse mode: A/R2 click, X/L2 right click, B escape, start enter, select tab */
 static const int umap[NBTN] = { [A] = BTN_LEFT, [R2] = BTN_LEFT, [X] = BTN_RIGHT, [L2] = BTN_RIGHT,
@@ -197,6 +200,11 @@ static void
 press(int b)
 {
 	held |= 1u << b;
+	if (rec) {
+		recsent |= 1u << b;
+		out("press %s", names[b]);
+		return;
+	}
 	if (hstate == H_WAIT && b != HOME)
 		hometap();
 	if (runbind(b))
@@ -237,6 +245,11 @@ static void
 release(int b)
 {
 	held &= ~(1u << b);
+	if (recsent >> b & 1) {
+		recsent &= ~(1u << b);
+		out("release %s", names[b]);
+		return;
+	}
 	if (b == HOME) {
 		if (hstate == H_DOWN) {
 			hstate = H_WAIT;
@@ -560,6 +573,11 @@ command(char *l)
 		out("grab %d", grab);
 	} else if (!strncmp(l, "mouse ", 6)) {
 		setmouse(atoi(l + 6));
+	} else if (!strncmp(l, "record ", 7)) {
+		rec = atoi(l + 7);
+		hstate = H_IDLE;
+		rep = -1;
+		out("record %d", rec);
 	}
 }
 
