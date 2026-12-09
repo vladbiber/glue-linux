@@ -1,0 +1,21 @@
+#!/bin/sh
+# What greetd runs as the greeter user: gluewc with the login screen, gone once a session starts.
+here=$(dirname "$(readlink -f "$0")")
+[ -f "$here/greeter.qml" ] || here=${GLUE_HANDHELD_DATA:-/usr/share/glue-handheld}/greeter
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/tmp/glue-greeter-$(id -u)}
+mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+# the greeter user's home is / on Artix: keep the remembered choices in its state dir
+export HOME=/var/lib/glue-greeter
+[ -w "$HOME" ] || HOME=$XDG_RUNTIME_DIR
+export XDG_STATE_HOME=$HOME XDG_CONFIG_HOME=$HOME/.config XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache
+cfg=$XDG_RUNTIME_DIR/glue-greeter-gluewc.conf
+{
+	cat "$here/gluewc.conf"
+	command -v glue-handheld-output >/dev/null && glue-handheld-output
+} > "$cfg"
+export GLUEWC_CONFIG=$cfg QT_QPA_PLATFORM=wayland
+# no pad shortcuts here: they would run their commands as the greeter user
+export GLUE_PAD_ARGS=${GLUE_PAD_ARGS:--c /dev/null}
+export QML_IMPORT_PATH="$(dirname "$here")/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+# qs exits after start_session; gluewc then quits so the session gets the seat
+exec gluewc -s "qs -p '$here/greeter.qml'; gluewc-msg quit"

@@ -1,0 +1,7 @@
+# /etc/greetd/config.toml for the handheld edition
+[terminal]
+vt = 7
+
+[default_session]
+command = "glue-handheld-greeter"
+user = "greeter"
