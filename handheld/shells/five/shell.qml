@@ -17,9 +17,17 @@ ShellRoot {
         Theme.font = "Noto Sans";
     }
 
-    Home {}
-    Switcher {}
-    ControlCenter {}
-    SettingsPanel {}
-    Osk {}
+    // wlroots 0.20 drops the screen on a VT switch and makes a new one: rebuild the windows on it
+    Variants {
+        model: Quickshell.screens.length ? [Quickshell.screens[0]] : []
+        Scope {
+            id: on
+            required property var modelData
+            Home { screen: on.modelData }
+            Switcher { screen: on.modelData }
+            ControlCenter { screen: on.modelData }
+            SettingsPanel { screen: on.modelData }
+            Osk { screen: on.modelData }
+        }
+    }
 }

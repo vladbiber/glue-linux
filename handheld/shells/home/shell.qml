@@ -17,9 +17,17 @@ ShellRoot {
         Theme.duration = 180;
     }
 
-    Home {}
-    Switcher {}
-    Osk {}
-    QuickMenu {}
-    SettingsPanel {}
+    // wlroots 0.20 drops the screen on a VT switch and makes a new one: rebuild the windows on it
+    Variants {
+        model: Quickshell.screens.length ? [Quickshell.screens[0]] : []
+        Scope {
+            id: on
+            required property var modelData
+            Home { screen: on.modelData }
+            Switcher { screen: on.modelData }
+            Osk { screen: on.modelData }
+            QuickMenu { screen: on.modelData }
+            SettingsPanel { screen: on.modelData }
+        }
+    }
 }
