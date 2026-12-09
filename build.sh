@@ -19,7 +19,7 @@ mkdir -p "$OUT"
 
 echo ">>> building image '$IMAGE' (Artix + artools + CachyOS)"
 # --network=host: this host has no default docker 'bridge' network
-docker build --network=host -t "$IMAGE" .
+docker build --network=host --build-arg REFRESH="$(date +%F)" -t "$IMAGE" .
 
 # created after the build so they don't bloat the build context
 mkdir -p "$WORK" "$PKGCACHE" "$GLUEREPO"

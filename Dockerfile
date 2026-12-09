@@ -15,7 +15,9 @@ RUN sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 # [lib32] is off in the base image; lib32-glew/lib32-mangohud build against it
 RUN printf '\n[lib32]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
 
-# base toolchain + artools (buildiso) + makepkg deps, in one coherent upgrade
+# base toolchain + artools (buildiso) + makepkg deps, in one coherent upgrade.
+# build.sh passes the date: makepkg -s installs current deps, so a stale image breaks (openssl 4, 2026-12)
+ARG REFRESH
 RUN pacman -Syu --noconfirm --needed \
         base-devel git sudo \
         artools artools-base \
