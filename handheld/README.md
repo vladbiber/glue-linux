@@ -7,8 +7,9 @@ controller, a console-like login, and Steam games on the home screen.
 pad/        glue-pad: reads every controller, Home button logic, binds, mouse mode
 qml/        GlueHandheld: the QML module every desktop is built on
 shells/     the desktops (Quickshell configs): home, five, four, wave; demo is the bench's
-session/    gluewc config and session scripts
-bin/        helpers on PATH (glue-handheld-steam: the Steam library as JSON)
+session/    gluewc config and the login screen's session entries
+bin/        on PATH: session scripts, glue-handheld-steam (the Steam library as JSON)
+libexec/    /usr/lib/glue-handheld/bin: steamos-session-select, hhd-run
 tests/      headless bench (harness.sh) and tests
 ```
 
@@ -91,6 +92,45 @@ panels draw with these. Each desktop sets them once at start.
 
 ### Shared panels
 Put these in every desktop's ShellRoot: `Osk {}`, `QuickMenu {}`, `SettingsPanel {}`.
+
+## Sessions
+
+The login screen starts one of `session/wayland-sessions/*.desktop`:
+
+| entry | runs |
+|---|---|
+| Glue Home, Five, Four, Wave | `glue-handheld-session <shell>` |
+| Steam Gaming Mode | `glue-handheld-gamemode`: gamescope + Steam's Big Picture; "Switch to Desktop" quits back to the login screen |
+| gluewin (controller) | `glue-handheld-gluewin`: gluewin with glue-pad in mouse mode |
+
+`glue-handheld-session` writes the gluewc config to `$XDG_RUNTIME_DIR`: the
+handheld base (`session/gluewc.conf`), then `glue-handheld-output` (the Deck's
+panel is portrait: `transform=270`; the Ally needs nothing), then
+`~/.config/glue-handheld/gluewc.conf` so the user's lines win. Inside gluewc
+`glue-handheld-shell` starts Steam with `-silent` when `steamAutostart` is on and
+restarts the desktop when it dies (after 5 quick deaths it falls back to Home).
+Its log is `~/.local/state/glue-handheld.log`. `tests/session-test.sh` runs the
+whole chain on the bench.
+
+## Package and ISO
+
+`packages/glue-handheld` packages this tree: glue-pad, the desktops, sessions,
+the uinput rule (group `input`, `uaccess`) and an `hhd` service for dinit,
+runit and OpenRC (hhd ships only systemd units; it idles on the Deck, where
+Steam owns the controller).
+
+`GLUE_EDITION=handheld ./build.sh` builds the handheld ISO
+(`out/*-handheld.iso`): Steam from `[lib32]`, gamescope, hhd, the Deck's
+audio DSP and Wi-Fi firmware (`iso-profile/handheld/packages`), hhd enabled,
+the live user in `input`, and `/etc/glue/edition` = `handheld`, which makes the
+live session start Glue Home (Glue Welcome stays open for Install). The
+offline install clones all of it; the installer offers the CachyOS handheld
+kernel (`linux-cachyos-deckify`).
+
+Not done yet: the Deck's speaker EQ (Valve's filter-chain, `steamdeck-dsp`
+profiles are installed but not wired into PipeWire), and a test on real
+hardware. On the Deck, Steam opening hidraw can take the gamepad away from
+glue-pad while Steam runs in the background.
 
 ## Bench
 

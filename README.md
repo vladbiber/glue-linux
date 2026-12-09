@@ -166,6 +166,8 @@ database are signed, and `scripts/publish-repo.sh` uploads the repository. The I
 reuse the package cache; `GLUE_PKGS="gluewc glueqs" ./build.sh` rebuilds only
 the packages you name, and `GLUE_REPO_ONLY=1` stops after the repository
 (for publishing package updates without a new ISO).
+`GLUE_EDITION=handheld ./build.sh` builds the Steam Deck / ROG Ally edition
+(see `handheld/README.md`).
 
 Copy it to a Ventoy stick (`cp out/glue-runit-*.iso /run/media/$USER/Ventoy/ && sync`)
 or write it with `dd`. To try it in a VM:
