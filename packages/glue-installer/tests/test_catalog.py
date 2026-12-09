@@ -285,10 +285,10 @@ class TestPositive(unittest.TestCase):
         self.assertTrue(m.name)
         self.assertTrue(m.description)
 
-    def test_eleven_sessions_five_shells_two_kernels(self):
+    def test_eleven_sessions_five_shells_three_kernels(self):
         self.assertEqual(len(self.catalog.sessions), 11)
         self.assertEqual(len(self.catalog.shells), 5)
-        self.assertEqual(len(self.catalog.kernels), 2)
+        self.assertEqual(len(self.catalog.kernels), 3)
 
 
 class TestNegative(unittest.TestCase):

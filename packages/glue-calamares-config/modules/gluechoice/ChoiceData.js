@@ -16,6 +16,13 @@ var pages = {
         "points": []
       },
       {
+        "id": "linux-cachyos-deckify",
+        "name": "CachyOS Handheld Kernel",
+        "description": "The CachyOS kernel with the Steam Deck and ROG Ally patches. Pick it on a handheld.",
+        "badge": "",
+        "points": []
+      },
+      {
         "id": "linux-zen",
         "name": "Zen Kernel",
         "description": "A community kernel tuned for a responsive desktop. A good second choice.",

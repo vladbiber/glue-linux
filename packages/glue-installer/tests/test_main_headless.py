@@ -27,7 +27,7 @@ class TestValidateCatalog(unittest.TestCase):
     def test_real_catalog_exits_zero_with_counts(self):
         result = _run_module("--validate-catalog")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("2 kernels", result.stdout)
+        self.assertIn("3 kernels", result.stdout)
         self.assertIn("3 inits", result.stdout)
         self.assertIn("11 sessions", result.stdout)
         self.assertIn("5 shells", result.stdout)
