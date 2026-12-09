@@ -68,7 +68,7 @@ sign_pkgs() {
 # ctify, spotc (with librespot) and creader are optional apps of the repo,
 # not installed on the ISO.
 for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-security st-glue nvwm proton-ge-custom-bin \
-           scx-scheds ananicy-cpp lib32-glew lib32-mangohud cage gluewc glueqs noctalia-shell gluemac \
+           scx-scheds ananicy-cpp lib32-glew lib32-mangohud cage scenefx gluewc glueqs noctalia-shell gluemac \
            inter-font ttf-roboto-flex macshell \
            ttf-material-symbols-variable ttf-rubik-vf ttf-google-sans-flex ttf-readex-pro otf-space-grotesk \
            swappy libcava qt6-m3shapes python-materialyoucolor matugen caelestia-cli caelestia-shell \
