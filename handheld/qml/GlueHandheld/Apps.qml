@@ -24,6 +24,8 @@ Singleton {
     readonly property var recents: ids(Settings.data.recents)
     readonly property var pinned: ids(Settings.data.pins)
     readonly property var folders: (Settings.data.folders || []).map(f => ({ id: "folder:" + f.name, kind: "folder", name: f.name, apps: ids(f.apps) }))
+    // what a fresh home fills with when there are no games; the rest is in the library
+    readonly property var starter: ids(["app:steam", "app:org.glue.Apps", "app:firefox", "app:org.gnome.Nautilus", "app:mpv", "app:org.glue.Welcome"])
     // the home row: pinned apps and folders first, then the recent ones
     readonly property var homeRow: pinned.concat(folders, recents.filter(a => pinned.indexOf(a) < 0)).slice(0, 24)
 

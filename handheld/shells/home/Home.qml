@@ -23,7 +23,7 @@ PanelWindow {
     // pins, folders and recents, topped up with the Steam games (or apps) not already there
     readonly property var live: {
         const seen = new Set(Apps.homeRow.map(a => a.id).concat(...Apps.folders.map(f => f.apps.map(a => a.id))));
-        const fill = (Apps.games.length ? Apps.games : Apps.desktop).filter(a => !seen.has(a.id));
+        const fill = (Apps.games.length ? Apps.games : Apps.starter.length ? Apps.starter : Apps.desktop).filter(a => !seen.has(a.id));
         return Apps.homeRow.concat(fill).slice(0, 24).concat([library]);
     }
     property var items: []

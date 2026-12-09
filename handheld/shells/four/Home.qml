@@ -28,7 +28,7 @@ PanelWindow {
     // pins, folders and recents first, then the rest of the games; apps already in a folder stay inside it
     readonly property var base: {
         const seen = new Set(Apps.homeRow.map(a => a.id).concat(...Apps.folders.map(f => f.apps.map(a => a.id))));
-        const fill = (Apps.games.length ? Apps.games : Apps.desktop).filter(a => !seen.has(a.id));
+        const fill = (Apps.games.length ? Apps.games : Apps.starter.length ? Apps.starter : Apps.desktop).filter(a => !seen.has(a.id));
         return Apps.homeRow.concat(fill).slice(0, 24);
     }
     // open apps first, most recent first; windows without a launcher entry still get a tile
