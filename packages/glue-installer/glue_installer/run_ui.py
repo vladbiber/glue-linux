@@ -241,7 +241,9 @@ def print_log_tail(path: str, lines: int = 30) -> None:
 
 def prompt_reboot() -> None:
     """Offer the same 'Reboot now?' finish as the original installer."""
-    import subprocess
+    import os, subprocess
+    # a power-off at this prompt must not leave an empty limine.conf on the ESP
+    os.sync()
     try:
         answer = input("Reboot now? (Remove the install media first.) [Y/n] ")
     except (EOFError, KeyboardInterrupt):
