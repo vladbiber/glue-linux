@@ -1,0 +1,108 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Everything that can be launched: desktop apps and installed Steam games.
+// An app: {id, kind: "app"|"steam", name, icon, appId, entry | appid, art}
+// art (Steam): portrait, header, hero, logo file paths when Steam has them.
+Singleton {
+    id: root
+
+    property var steam: []
+    signal launched(var app, bool running)
+
+    readonly property var desktop: DesktopEntries.applications.values
+        .filter(e => !e.noDisplay && (e.execString || "").indexOf("steam://rungameid") < 0)
+        .map(e => ({ id: "app:" + e.id, kind: "app", name: e.name, icon: Quickshell.iconPath(e.icon, true) || "", appId: e.id, entry: e, art: ({}) }))
+    // last played first (glue-handheld-steam sorts them)
+    readonly property var games: steam.map(g => ({ id: "steam:" + g.appid, kind: "steam", name: g.name,
+        icon: g.portrait ? "file://" + g.portrait : g.header ? "file://" + g.header : "",
+        appId: "steam_app_" + g.appid, appid: g.appid, lastPlayed: g.lastPlayed, art: g }))
+    readonly property var all: games.concat(desktop).sort((a, b) => a.name.localeCompare(b.name))
+    readonly property var recents: ids(Settings.data.recents)
+    readonly property var pinned: ids(Settings.data.pins)
+    readonly property var folders: (Settings.data.folders || []).map(f => ({ id: "folder:" + f.name, kind: "folder", name: f.name, apps: ids(f.apps) }))
+    // the home row: pinned apps and folders first, then the recent ones
+    readonly property var homeRow: pinned.concat(folders, recents.filter(a => pinned.indexOf(a) < 0)).slice(0, 24)
+
+    function byId(id) {
+        return all.find(a => a.id === id) ?? null;
+    }
+    function ids(list) {
+        return (list || []).map(byId).filter(a => a);
+    }
+    function running(app) {
+        return app ? Windows.forApp(app.appId) : null;
+    }
+
+    function launch(app) {
+        if (!app || app.kind === "folder")
+            return;
+        Settings.data.recents = [app.id].concat(Settings.data.recents.filter(x => x !== app.id)).slice(0, 24);
+        const w = running(app);
+        if (w) {
+            Windows.activate(w);
+            launched(app, true);
+            return;
+        }
+        launched(app, false);
+        if (app.kind === "steam")
+            Quickshell.execDetached(["steam", "steam://rungameid/" + app.appid]);
+        else
+            app.entry.execute();
+    }
+
+    function isPinned(id) {
+        return Settings.data.pins.indexOf(id) >= 0;
+    }
+    function pin(id) {
+        if (!isPinned(id))
+            Settings.data.pins = Settings.data.pins.concat([id]);
+    }
+    function unpin(id) {
+        Settings.data.pins = Settings.data.pins.filter(x => x !== id);
+    }
+    function forget(id) {
+        Settings.data.recents = Settings.data.recents.filter(x => x !== id);
+    }
+
+    function _folders(edit) {
+        const fs = JSON.parse(JSON.stringify(Settings.data.folders || []));
+        edit(fs);
+        Settings.data.folders = fs.filter(f => f.apps.length);
+    }
+    function addToFolder(name, id) {
+        _folders(fs => {
+            let f = fs.find(f => f.name === name);
+            if (!f)
+                fs.push(f = { name: name, apps: [] });
+            if (f.apps.indexOf(id) < 0)
+                f.apps.push(id);
+        });
+    }
+    function removeFromFolder(name, id) {
+        _folders(fs => fs.forEach(f => { if (f.name === name) f.apps = f.apps.filter(x => x !== id); }));
+    }
+    function renameFolder(name, to) {
+        _folders(fs => fs.forEach(f => { if (f.name === name) f.name = to; }));
+    }
+    function deleteFolder(name) {
+        _folders(fs => fs.forEach(f => { if (f.name === name) f.apps = []; }));
+    }
+
+    function refreshSteam() {
+        scan.running = true;
+    }
+    Process {
+        id: scan
+        running: true
+        command: ["glue-handheld-steam"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.steam = JSON.parse(text); } catch (e) {}
+            }
+        }
+    }
+}

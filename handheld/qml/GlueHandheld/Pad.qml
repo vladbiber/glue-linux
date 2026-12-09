@@ -1,0 +1,76 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The controller, read by glue-pad. Shells listen to these signals; the
+// keyboard is mapped onto the same signals through key().
+Singleton {
+    id: root
+
+    signal nav(string dir)          // up down left right, repeats while held
+    signal pressed(string button)   // a b x y l1 r1 l2 r2 select start l3 r3 qam p1..p4
+    signal released(string button)
+    signal home(string kind)        // tap double hold prev next release
+    signal action(string name)      // from binds: quickmenu keyboard ...
+
+    property int pads: 0
+    property bool mouse: false
+    // while our UI is in front, games do not see the presses
+    property bool grab: false
+    onGrabChanged: send("grab " + (grab ? 1 : 0))
+
+    function send(line) {
+        if (proc.running)
+            proc.write(line + "\n");
+    }
+
+    function handle(line) {
+        const sp = line.indexOf(" ");
+        const cmd = sp < 0 ? line : line.slice(0, sp);
+        const arg = sp < 0 ? "" : line.slice(sp + 1);
+        switch (cmd) {
+        case "nav": root.nav(arg); break;
+        case "press": root.pressed(arg); break;
+        case "release": root.released(arg); break;
+        case "home": root.home(arg); break;
+        case "action": root.action(arg); break;
+        case "mouse": root.mouse = arg === "1"; break;
+        case "pad": root.pads = Math.max(0, root.pads + (arg.startsWith("add") ? 1 : -1)); break;
+        }
+    }
+
+    // Keys.onPressed: event => event.accepted = Pad.key(event)
+    function key(event) {
+        if (event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down))
+            return true;
+        switch (event.key) {
+        case Qt.Key_Up: nav("up"); return true;
+        case Qt.Key_Down: nav("down"); return true;
+        case Qt.Key_Left: nav("left"); return true;
+        case Qt.Key_Right: nav("right"); return true;
+        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: pressed("a"); return true;
+        case Qt.Key_Escape: case Qt.Key_Backspace: pressed("b"); return true;
+        case Qt.Key_Tab: pressed("y"); return true;
+        case Qt.Key_PageUp: pressed("l1"); return true;
+        case Qt.Key_PageDown: pressed("r1"); return true;
+        case Qt.Key_Menu: pressed("start"); return true;
+        case Qt.Key_Home: case Qt.Key_Super_L: case Qt.Key_Meta: home("tap"); return true;
+        case Qt.Key_F1: action("quickmenu"); return true;
+        }
+        return false;
+    }
+
+    Process {
+        id: proc
+        running: true
+        stdinEnabled: true
+        // GLUE_PAD_ARGS="-t /path/fifo" feeds a fake pad in tests
+        command: [Quickshell.env("GLUE_PAD") || "glue-pad"].concat((Quickshell.env("GLUE_PAD_ARGS") || "").split(" ").filter(s => s))
+        stdout: SplitParser { onRead: line => root.handle(line) }
+        onRunningChanged: if (running && root.grab) root.send("grab 1")
+        onExited: restart.start()
+    }
+    Timer { id: restart; interval: 2000; onTriggered: proc.running = true }
+}

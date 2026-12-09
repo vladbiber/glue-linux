@@ -1,0 +1,35 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// ~/.config/glue-handheld/settings.json, shared by every handheld desktop.
+// Assign new arrays (pins = [...]) so the file is written.
+Singleton {
+    id: root
+
+    readonly property string dir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/glue-handheld"
+    property alias data: adapter
+
+    FileView {
+        id: file
+        path: root.dir + "/settings.json"
+        watchChanges: true
+        atomicWrites: true
+        onFileChanged: reload()
+        onAdapterUpdated: writeAdapter()
+        onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter(); }
+
+        JsonAdapter {
+            id: adapter
+            property string wallpaper: ""        // empty: the desktop's own background
+            property bool steamAutostart: false  // read by glue-handheld-session
+            property var pins: []                // app ids, in order
+            property var folders: []             // [{name, apps: [ids]}]
+            property var recents: []             // app ids, newest first
+            property string accent: ""
+            property var desktop: ({})           // per-desktop extras, keyed by shell name
+        }
+    }
+}

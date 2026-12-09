@@ -1,0 +1,8 @@
+module GlueHandheld
+singleton Pad 1.0 Pad.qml
+singleton Settings 1.0 Settings.qml
+singleton Windows 1.0 Windows.qml
+singleton Apps 1.0 Apps.qml
+singleton Session 1.0 Session.qml
+singleton Sys 1.0 Sys.qml
+Osk 1.0 Osk.qml

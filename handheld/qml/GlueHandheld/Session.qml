@@ -1,0 +1,105 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+
+// What is in front and what the Home button does. Same for every desktop:
+//   tap        home, or back to the last app when home is shown
+//   double tap the app before this one (flips between two apps)
+//   hold + L1/R1  previous/next open app, switcher shown while held
+Singleton {
+    id: root
+
+    property bool _home: true
+    readonly property bool homeShown: _home || Windows.count === 0
+    property bool switcher: false
+    property bool quickMenu: false
+    property bool keyboard: false
+    property bool launching: false
+    // who gets the pad now: keyboard, quickmenu, switcher, home, or "" for the app
+    readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : switcher ? "switcher" : homeShown ? "home" : ""
+
+    function showHome() {
+        quickMenu = false;
+        _home = true;
+    }
+    function hideHome() {
+        if (Windows.count)
+            _home = false;
+    }
+    function toggleHome() {
+        if (homeShown && Windows.count) {
+            Windows.activate(Windows.recent[0] ?? Windows.list[0]);
+            _home = false;
+        } else {
+            showHome();
+        }
+    }
+    function switchTo(toplevel) {
+        Windows.activate(toplevel);
+        quickMenu = false;
+        _home = false;
+    }
+
+    onHomeShownChanged: if (homeShown && Date.now() - _scanned > 30000) {
+        _scanned = Date.now();
+        Apps.refreshSteam();
+    }
+    property real _scanned: Date.now()
+
+    Binding { target: Pad; property: "grab"; value: root.front !== "" }
+
+    Connections {
+        target: Pad
+        function onHome(kind) {
+            switch (kind) {
+            case "tap":
+                if (root.keyboard || root.quickMenu)
+                    root.keyboard = root.quickMenu = false;
+                else
+                    root.toggleHome();
+                break;
+            case "double":
+                if (Windows.count) {
+                    Windows.previous();
+                    root.quickMenu = false;
+                    root._home = false;
+                }
+                break;
+            case "hold": root.switcher = Windows.count > 1; break;
+            case "prev": Windows.cycle(-1); root._home = false; break;
+            case "next": Windows.cycle(1); root._home = false; break;
+            case "release": root.switcher = false; break;
+            }
+        }
+        function onAction(name) {
+            if (name === "quickmenu")
+                root.quickMenu = !root.quickMenu;
+            else if (name === "keyboard")
+                root.keyboard = !root.keyboard;
+            else if (name === "home")
+                root.toggleHome();
+        }
+    }
+    Connections {
+        target: Windows
+        function onOpened() {
+            if (root.launching) {
+                root.launching = false;
+                root._home = false;
+            }
+        }
+    }
+    Connections {
+        target: Apps
+        function onLaunched(app, running) {
+            if (running) {
+                root._home = false;
+            } else {
+                root.launching = true;
+                launchTimeout.restart();
+            }
+        }
+    }
+    Timer { id: launchTimeout; interval: 20000; onTriggered: root.launching = false }
+}

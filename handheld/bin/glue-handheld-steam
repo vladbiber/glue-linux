@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Installed Steam games as JSON for the handheld desktops: id, name, last played, art."""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOTS = (".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/data/Steam")
+# runtimes and tools Steam installs next to the games
+TOOL = re.compile(r"^(Proton|Steam Linux Runtime|Steamworks Common|Steam Runtime)", re.I)
+ART = {"portrait": "library_600x900", "header": "header", "hero": "library_hero", "logo": "logo"}
+
+
+def roots(home):
+    seen, out = set(), []
+    for rel in ROOTS:
+        try:
+            real = (home / rel).resolve(strict=True)
+        except OSError:
+            continue
+        if real not in seen and (real / "steamapps").is_dir():
+            seen.add(real)
+            out.append(real)
+    return out
+
+
+def libraries(root):
+    libs = [root]
+    try:
+        text = (root / "steamapps" / "libraryfolders.vdf").read_text(errors="replace")
+    except OSError:
+        return libs
+    for raw in re.findall(r'"path"\s+"([^"]*)"', text):
+        p = Path(raw.replace("\\\\", "\\"))
+        if p not in libs:
+            libs.append(p)
+    return libs
+
+
+def field(text, key):
+    m = re.search(r'"%s"\s+"([^"]*)"' % key, text, re.I)
+    return m.group(1) if m else ""
+
+
+def art(root, appid):
+    cache = root / "appcache" / "librarycache"
+    found = {}
+    # new layout: librarycache/<appid>/[hash/]name.jpg, old: <appid>_name.jpg
+    files = list((cache / appid).rglob("*")) if (cache / appid).is_dir() else []
+    files += list(cache.glob(appid + "_*"))
+    for kind, stem in ART.items():
+        for f in sorted(files, key=lambda f: len(f.parts)):
+            name = f.name[len(appid) + 1:] if f.name.startswith(appid + "_") else f.name
+            if name.split(".")[0] == stem and f.suffix in (".jpg", ".png"):
+                found[kind] = str(f)
+                break
+    return found
+
+
+def games(home):
+    out = {}
+    for root in roots(home):
+        for lib in libraries(root):
+            for acf in (lib / "steamapps").glob("appmanifest_*.acf"):
+                try:
+                    text = acf.read_text(errors="replace")
+                except OSError:
+                    continue
+                appid, name = field(text, "appid"), field(text, "name")
+                flags = int(field(text, "StateFlags") or 0)
+                if not appid or not name or TOOL.match(name) or not flags & 4 or appid in out:
+                    continue
+                out[appid] = {"appid": appid, "name": name,
+                              "lastPlayed": int(field(text, "LastPlayed") or 0), **art(root, appid)}
+    # last played first, never played after in name order
+    return sorted(out.values(), key=lambda g: (-int(g.get("lastPlayed") or 0), g["name"].lower()))
+
+
+if __name__ == "__main__":
+    json.dump(games(Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home()), sys.stdout)
+    print()
