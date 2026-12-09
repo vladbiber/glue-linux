@@ -5,4 +5,7 @@ singleton Windows 1.0 Windows.qml
 singleton Apps 1.0 Apps.qml
 singleton Session 1.0 Session.qml
 singleton Sys 1.0 Sys.qml
+singleton Theme 1.0 Theme.qml
 Osk 1.0 Osk.qml
+QuickMenu 1.0 QuickMenu.qml
+SettingsPanel 1.0 SettingsPanel.qml

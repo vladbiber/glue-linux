@@ -72,5 +72,7 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         Text { anchors.centerIn: parent; color: "white"; font.pixelSize: 22; text: "switch: " + (Windows.active?.appId ?? "-") }
     }
+    QuickMenu {}
+    SettingsPanel {}
     Osk {}
 }

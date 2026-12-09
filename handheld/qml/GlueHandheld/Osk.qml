@@ -5,16 +5,10 @@ import Quickshell.Wayland
 // On-screen keyboard, shown while Session.keyboard is on. The app keeps the
 // keyboard focus and gets the text through wtype. Pad: d-pad moves, A types,
 // B deletes, X space, Y shift, start enter, L1/R1 move the cursor. Touch works too.
+// Colours come from Theme.
 PanelWindow {
     id: root
 
-    property color base: "#ee15171c"
-    property color keyColor: "#2affffff"
-    property color focusColor: "#ffffff"
-    property color textColor: "#ffffff"
-    property color focusText: "#101114"
-    property real radius: 10
-    property string fontFamily: "Inter"
     property bool shift: false
     property int row: 1
     property int col: 0
@@ -72,9 +66,9 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: root.base
-        topLeftRadius: root.radius * 1.6
-        topRightRadius: root.radius * 1.6
+        color: Theme.panel
+        topLeftRadius: Theme.radius * 1.6
+        topRightRadius: Theme.radius * 1.6
 
         Column {
             anchors.fill: parent
@@ -99,14 +93,14 @@ PanelWindow {
                             readonly property int span: ({ space: 5, hide: 3 })[modelData] ?? 1
                             width: line.unit * span + line.spacing * (span - 1)
                             height: line.height
-                            radius: root.radius
-                            color: focused ? root.focusColor : (modelData === "shift" && root.shift) ? Qt.lighter(root.keyColor, 2) : root.keyColor
+                            radius: Theme.radius
+                            color: focused ? Theme.accent : (modelData === "shift" && root.shift) ? Qt.lighter(Theme.card, 2) : Theme.card
                             Behavior on color { ColorAnimation { duration: 90 } }
                             Text {
                                 anchors.centerIn: parent
                                 text: root.labels[key.modelData] ?? (root.shift ? key.modelData.toUpperCase() : key.modelData)
-                                color: key.focused ? root.focusText : root.textColor
-                                font.family: root.fontFamily
+                                color: key.focused ? Theme.accentText : Theme.text
+                                font.family: Theme.font
                                 font.pixelSize: Math.max(14, line.height * 0.36)
                             }
                             TapHandler {

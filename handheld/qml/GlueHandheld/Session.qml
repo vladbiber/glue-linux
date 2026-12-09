@@ -15,9 +15,10 @@ Singleton {
     property bool switcher: false
     property bool quickMenu: false
     property bool keyboard: false
+    property string settings: ""    // open settings section, "" when closed
     property bool launching: false
-    // who gets the pad now: keyboard, quickmenu, switcher, home, or "" for the app
-    readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : switcher ? "switcher" : homeShown ? "home" : ""
+    // who gets the pad now: keyboard, quickmenu, settings, switcher, home, or "" for the app
+    readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : settings ? "settings" : switcher ? "switcher" : homeShown ? "home" : ""
 
     function showHome() {
         quickMenu = false;
@@ -34,6 +35,11 @@ Singleton {
         } else {
             showHome();
         }
+    }
+    // section: wallpaper, controller, steam, display, sound, network, power, about
+    function openSettings(section) {
+        quickMenu = false;
+        settings = section || "wallpaper";
     }
     function switchTo(toplevel) {
         Windows.activate(toplevel);
@@ -54,10 +60,12 @@ Singleton {
         function onHome(kind) {
             switch (kind) {
             case "tap":
-                if (root.keyboard || root.quickMenu)
+                if (root.keyboard || root.quickMenu || root.settings) {
                     root.keyboard = root.quickMenu = false;
-                else
+                    root.settings = "";
+                } else {
                     root.toggleHome();
+                }
                 break;
             case "double":
                 if (Windows.count) {
@@ -79,6 +87,8 @@ Singleton {
                 root.keyboard = !root.keyboard;
             else if (name === "home")
                 root.toggleHome();
+            else if (name === "settings")
+                root.settings ? (root.settings = "") : root.openSettings("");
         }
     }
     Connections {
