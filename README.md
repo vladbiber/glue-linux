@@ -11,8 +11,9 @@ easy enough for someone who has never installed Linux.
 ![gluewc with the glueqs bar](packages/glue-installer/catalog/screenshots/gluewc-glueqs-bar.png)
 
 - **No systemd:** pick **dinit** (default), **runit** or **OpenRC** at install time.
-- **Kernel:** `linux-cachyos` (default) or `linux-zen`. On CPUs with
-  x86-64-v3 the kernel and the gaming packages come from CachyOS's v3 builds.
+- **Kernel:** `linux-cachyos` (default), `linux-zen`, or CachyOS's handheld
+  kernel with the Steam Deck and ROG Ally patches. On CPUs with x86-64-v3 the
+  kernel and the gaming packages come from CachyOS's v3 builds.
 - **Graphical installer:** Calamares with Glue's own pages for the network,
   the desktops, the kernel, the init system and gaming.
 - **Eleven desktops, install as many as you like:** gluewc + glueqs (default),
@@ -20,6 +21,13 @@ easy enough for someone who has never installed Linux.
   Hyprland + ii, nvwm, KDE Plasma, XFCE, GNOME and Cinnamon. Several of them
   can be installed at the same time, side by side; the login screen lets you
   pick which one to start each time.
+- **Glue Handheld (in progress):** an edition for the Steam Deck and the ROG
+  Ally, driven entirely with the controller and the touchscreen. A clean
+  console-style login with the desktop picker in a corner, and four
+  console-style desktops: Glue Home, Glue Five, Glue Four and Glue Wave.
+  Recent apps with pins and folders, Steam games on the home screen, the Home
+  button to jump between apps, your own button binds, Steam Gaming Mode and
+  gluewin as sessions. Details in [handheld/README.md](handheld/README.md).
 - **Glue Apps:** one store for the system repositories, Flathub, the AUR and
   AppImages, with a system update that keeps going when one package can't.
 - **Gaming in one click:** Steam with Proton-CachyOS and GE-Proton, Heroic,
@@ -176,8 +184,7 @@ or write it with `dd`. To try it in a VM:
 qemu-system-x86_64 -enable-kvm -m 6G -cdrom out/glue-runit-*-x86_64.iso
 ```
 
-Prebuilt ISOs are published on the
-[Releases page](https://github.com/vladbiber/glue-linux/releases).
+Prebuilt ISOs are on the Internet Archive, see [Download](#download).
 
 ## Repository layout
 
