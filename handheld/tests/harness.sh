@@ -119,6 +119,8 @@ hh_start() {
 	echo "$before" | grep -qx "$SOCK" && { hh_die "socket $SOCK is not new"; return 1; }
 	kill -0 "$HH_GW" 2>/dev/null || { hh_die "gluewc died"; return 1; }
 	export HH_SOCK=$SOCK HH_W=$W
+	# gluewc adds the seat keyboard with the first virtual keyboard; that first key is lost
+	WAYLAND_DISPLAY="$SOCK" wtype -s 50 2>/dev/null || true
 	env HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_STATE_HOME="$W/state" XDG_DATA_HOME="$W/home/.local/share" XDG_DATA_DIRS="$W/share" WAYLAND_DISPLAY="$SOCK" DISPLAY= \
 		QT_QPA_PLATFORM=wayland QML_IMPORT_PATH="$HH/qml" PATH="$W/bin:$HH/bin:$HH/pad:$PATH" PIPEWIRE_REMOTE=glue-hh-none \
 		HYPRLAND_INSTANCE_SIGNATURE="gluewc-$SOCK" GLUE_PAD="$HH/pad/glue-pad" GLUE_PAD_ARGS="-t $W/pad" GLUE_HANDHELD_DRYRUN=1 GLUE_HANDHELD_DATA="$HH" \

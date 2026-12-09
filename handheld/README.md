@@ -33,10 +33,14 @@ PgUp/PgDn=l1/r1, Menu=start, Home/Super=home tap, F1=quick menu).
 | `home(kind)` | tap double hold prev next release; Session handles these |
 | `action(name)` | from binds: quickmenu keyboard settings home |
 | `pads`, `mouse`, `grab` | pads connected, mouse mode on, presses kept from the game |
+| `front` | `Session.front` when the current event came in |
 
 ### Session (singleton)
 What is in front and what Home does. **Listen to Pad only while
-`Session.front` names your surface**:
+`Pad.front` names your surface** (`Connections { target: Pad; enabled: Pad.front === "home" }`).
+`Pad.front` is taken per event, so a press that closes a panel does not also
+reach the screen under it. Ask for the keyboard (`WlrKeyboardFocus.OnDemand`)
+only while `Session.front` is yours: gluewc gives it to the oldest layer that wants it.
 
 `front` is `keyboard` > `quickmenu` > `settings` > `switcher` > `home` > `""` (the app).
 
@@ -86,12 +90,28 @@ Steam `art` has file paths `portrait` (600x900), `header` (460x215), `hero`
 `steamAutostart`, `pins`, `folders`, `recents`, `accent`, `desktop` (per-desktop
 extras keyed by shell name). Assign new values (`pins = [...]`), never mutate.
 
+### Binds (singleton)
+The pad binds file (`~/.config/glue-pad/binds.conf`, else `/etc/glue-pad`):
+`list`, `set(combo, action)`, `remove(combo)`, `record()` (the next combo comes
+back through `recorded(combo)`). Writes are atomic; glue-pad reloads on its own.
+
 ### Theme (singleton)
 `panel card accent accentText text subtext radius font duration`: the shared
 panels draw with these. Each desktop sets them once at start.
 
 ### Shared panels
 Put these in every desktop's ShellRoot: `Osk {}`, `QuickMenu {}`, `SettingsPanel {}`.
+Settings has wallpaper (`wallpapers/`, our own, made by `make.py`), controller
+binds, Steam, display, sound, network, power and about.
+
+## Login screen
+
+`greeter/` is the console-style login: user cards, a password on the
+on-screen keyboard, and the desktop chooser in a corner. `glue-handheld-greeter`
+runs it in gluewc as greetd's greeter user (`greeter/greetd-config.toml`); the
+installer's greeter wrapper starts it instead of ReGreet when
+`/etc/glue/edition` is `handheld`. It remembers the last user and desktop in
+`/var/lib/glue-greeter`. `tests/greeter-test.sh` drives it against a fake greetd.
 
 ## Sessions
 
@@ -115,7 +135,8 @@ whole chain on the bench.
 ## Package and ISO
 
 `packages/glue-handheld` packages this tree: glue-pad, the desktops, sessions,
-the uinput rule (group `input`, `uaccess`) and an `hhd` service for dinit,
+the login screen (with sysusers/tmpfiles entries: `greeter` in `input`, its
+state dir), wallpapers, the uinput rule (group `input`, `uaccess`) and an `hhd` service for dinit,
 runit and OpenRC (hhd ships only systemd units; it idles on the Deck, where
 Steam owns the controller).
 
@@ -127,12 +148,15 @@ live session start Glue Home (Glue Welcome stays open for Install). The
 offline install clones all of it; the installer offers the CachyOS handheld
 kernel (`linux-cachyos-deckify`).
 
-Not done yet: the Deck's speaker EQ (Valve's filter-chain, `steamdeck-dsp`
+Not done yet: touch was written but never driven (the bench has none), real
+greetd/PAM, the Deck's speaker EQ (Valve's filter-chain, `steamdeck-dsp`
 profiles are installed but not wired into PipeWire), and a test on real
 hardware. On the Deck, Steam opening hidraw can take the gamepad away from
 glue-pad while Steam runs in the background.
 
 ## Bench
+
+Source it from sh or bash; under zsh `hh_stop` kills nothing.
 
 ```sh
 . tests/harness.sh
@@ -148,4 +172,8 @@ hh_stop
 
 The bench has its own gluewc, HOME, Steam library (8 made-up games with drawn
 covers) and six desktop apps. Steam, volume, brightness, network and power are
-stand-ins that only log. `tests/core-test.sh` checks the core end to end.
+stand-ins that only log. `tests/core-test.sh` checks the core end to end;
+`panels-test.sh`, `session-test.sh`, `greeter-test.sh` and one `<shell>-test.sh`
+per desktop cover the rest. The first `wtype` key after the bench starts is lost
+(gluewc adds the seat keyboard with the first virtual keyboard); `hh_start`
+sends an empty `wtype -s 50` first.
