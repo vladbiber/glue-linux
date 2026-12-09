@@ -1,0 +1,702 @@
+/* glue-pad - game controllers for the Glue handheld desktops.
+ * Prints one line per event for the shell on stdout, runs the user's binds
+ * and, in mouse mode, drives a virtual mouse for desktops that need a pointer.
+ *
+ * stdout: ready | pad add NAME | pad remove | press B | release B | nav DIR
+ *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
+ * stdin:  grab 0|1 | mouse 0|1
+ * binds:  ~/.config/glue-pad/binds.conf, "home+y = command" or "qam = @action" */
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <linux/uinput.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/inotify.h>
+#include <sys/ioctl.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#define MAXDEV 16
+#define MAXBIND 48
+#define TAPMS 230	/* a second home press within this is a double tap */
+#define HOLDMS 320
+#define DELAYMS 380
+#define RATEMS 90
+#define TICKMS 16
+#define BIT(a, n) ((a)[(n) / (8 * sizeof(long))] >> ((n) % (8 * sizeof(long))) & 1)
+
+enum { A, B, X, Y, L1, R1, L2, R2, SELECT, START, HOME, L3, R3, QAM, P1, P2, P3, P4,
+	UP, DOWN, LEFT, RIGHT, NBTN };
+static const char *names[NBTN] = { "a", "b", "x", "y", "l1", "r1", "l2", "r2", "select",
+	"start", "home", "l3", "r3", "qam", "p1", "p2", "p3", "p4", "up", "down", "left", "right" };
+enum { SRC_KEY = 1, SRC_HAT = 2, SRC_STICK = 4, SRC_TRIG = 8 };
+enum { H_IDLE, H_DOWN, H_WAIT, H_HELD, H_USED };
+
+struct dev {
+	int fd, dpadkeys, rtrig;	/* has BTN_DPAD_*, ABS_Z/RZ are triggers */
+	char path[300];
+	struct input_absinfo abs[ABS_CNT];
+	unsigned char src[NBTN];
+	float stick[4];
+};
+
+static struct dev devs[MAXDEV];
+static int ndev, cnt[NBTN];
+static unsigned held, sent;
+static int hstate, rep = -1;
+static long hdeadline, repat, mousetick;
+static struct { unsigned mask; char *cmd; } binds[MAXBIND];
+static int nbind;
+static char cfgdir[512], cfgpath[512];
+static int grab, mouse, ufd = -1, testmode;
+static float accx, accy, accs;
+/* mouse mode: A/R2 click, X/L2 right click, B escape, start enter, select tab */
+static const int umap[NBTN] = { [A] = BTN_LEFT, [R2] = BTN_LEFT, [X] = BTN_RIGHT, [L2] = BTN_RIGHT,
+	[B] = KEY_ESC, [START] = KEY_ENTER, [SELECT] = KEY_TAB, [L1] = BTN_SIDE, [R1] = BTN_EXTRA,
+	[UP] = KEY_UP, [DOWN] = KEY_DOWN, [LEFT] = KEY_LEFT, [RIGHT] = KEY_RIGHT };
+
+static long
+now(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000L + t.tv_nsec / 1000000;
+}
+
+static void
+out(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	vprintf(fmt, ap);
+	va_end(ap);
+	putchar('\n');
+	fflush(stdout);
+}
+
+static void
+emit(int type, int code, int val)
+{
+	struct input_event e = { .type = type, .code = code, .value = val };
+	if (testmode && type == EV_KEY)
+		out("u %d %d", code, val);
+	if (ufd >= 0 && write(ufd, &e, sizeof e) < 0)
+		perror("glue-pad: uinput");
+}
+
+static void
+ukey(int code, int val)
+{
+	emit(EV_KEY, code, val);
+	emit(EV_SYN, SYN_REPORT, 0);
+}
+
+static int
+uopen(void)
+{
+	static const int keys[] = { BTN_LEFT, BTN_RIGHT, BTN_SIDE, BTN_EXTRA, KEY_ESC, KEY_ENTER,
+		KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFTMETA };
+	struct uinput_setup s;
+	unsigned i;
+	int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+
+	if (fd < 0)
+		return -1;
+	ioctl(fd, UI_SET_EVBIT, EV_KEY);
+	ioctl(fd, UI_SET_EVBIT, EV_REL);
+	for (i = 0; i < sizeof keys / sizeof *keys; i++)
+		ioctl(fd, UI_SET_KEYBIT, keys[i]);
+	ioctl(fd, UI_SET_RELBIT, REL_X);
+	ioctl(fd, UI_SET_RELBIT, REL_Y);
+	ioctl(fd, UI_SET_RELBIT, REL_WHEEL);
+	memset(&s, 0, sizeof s);
+	s.id.bustype = BUS_VIRTUAL;
+	strcpy(s.name, "glue-pad pointer");
+	if (ioctl(fd, UI_DEV_SETUP, &s) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+static void
+setmouse(int on)
+{
+	int b;
+	if (on && ufd < 0 && !testmode && (ufd = uopen()) < 0) {
+		out("error mouse needs /dev/uinput");
+		return;
+	}
+	if (mouse && !on)
+		for (b = 0; b < NBTN; b++)
+			if (umap[b] && held >> b & 1)
+				ukey(umap[b], 0);
+	mouse = on;
+	accx = accy = accs = 0;
+	out("mouse %d", on);
+}
+
+static void
+spawn(const char *cmd)
+{
+	if (fork() == 0) {
+		setsid();
+		signal(SIGCHLD, SIG_DFL);
+		execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+		_exit(127);
+	}
+}
+
+static void
+hometap(void)
+{
+	hstate = H_IDLE;
+	if (mouse) {
+		ukey(KEY_LEFTMETA, 1);
+		ukey(KEY_LEFTMETA, 0);
+	} else {
+		out("home tap");
+	}
+}
+
+static int
+runbind(int b)
+{
+	int i;
+	for (i = 0; i < nbind; i++) {
+		unsigned m = binds[i].mask;
+		const char *c = binds[i].cmd;
+		if (!(m >> b & 1) || (held & m) != m)
+			continue;
+		if (!strcmp(c, "@mouse"))
+			setmouse(!mouse);
+		else if (*c == '@')
+			out("action %s", c + 1);
+		else
+			spawn(c);
+		if (m >> HOME & 1) {
+			if (hstate == H_HELD)
+				out("home release");
+			hstate = H_USED;
+		}
+		return 1;
+	}
+	return 0;
+}
+
+static void
+press(int b)
+{
+	held |= 1u << b;
+	if (hstate == H_WAIT && b != HOME)
+		hometap();
+	if (runbind(b))
+		return;
+	if (b == HOME) {
+		if (hstate == H_WAIT) {
+			hstate = H_USED;
+			out("home double");
+		} else {
+			hstate = H_DOWN;
+			hdeadline = now() + HOLDMS;
+		}
+		return;
+	}
+	if ((b == L1 || b == R1) && (hstate == H_DOWN || hstate == H_HELD)) {
+		if (hstate == H_DOWN)
+			out("home hold");
+		hstate = H_HELD;
+		out("home %s", b == L1 ? "prev" : "next");
+		return;
+	}
+	if (mouse) {
+		if (umap[b])
+			ukey(umap[b], 1);
+		return;
+	}
+	if (b >= UP) {
+		out("nav %s", names[b]);
+		rep = b;
+		repat = now() + DELAYMS;
+		return;
+	}
+	sent |= 1u << b;
+	out("press %s", names[b]);
+}
+
+static void
+release(int b)
+{
+	held &= ~(1u << b);
+	if (b == HOME) {
+		if (hstate == H_DOWN) {
+			hstate = H_WAIT;
+			hdeadline = now() + TAPMS;
+		} else {
+			if (hstate == H_HELD)
+				out("home release");
+			hstate = H_IDLE;
+		}
+		return;
+	}
+	if (b == rep)
+		rep = -1;
+	if (mouse && umap[b])
+		ukey(umap[b], 0);
+	if (sent >> b & 1) {
+		sent &= ~(1u << b);
+		out("release %s", names[b]);
+	}
+}
+
+/* one logical button can be held by several sources (two pads, d-pad and stick) */
+static void
+set(struct dev *d, int b, int src, int on)
+{
+	if (!!(d->src[b] & src) == !!on)
+		return;
+	d->src[b] ^= src;
+	cnt[b] += on ? 1 : -1;
+	if (on && cnt[b] == 1)
+		press(b);
+	else if (!on && cnt[b] == 0)
+		release(b);
+}
+
+static float
+norm(struct dev *d, int code, int v)
+{
+	struct input_absinfo *a = &d->abs[code];
+	if (a->maximum <= a->minimum)
+		return 0;
+	return 2.0f * (v - a->minimum) / (a->maximum - a->minimum) - 1.0f;
+}
+
+static void
+dirs(struct dev *d, int src, float n, int neg, int pos)
+{
+	if (n < -0.5f)
+		set(d, neg, src, 1);
+	else if (n > -0.3f)
+		set(d, neg, src, 0);
+	if (n > 0.5f)
+		set(d, pos, src, 1);
+	else if (n < 0.3f)
+		set(d, pos, src, 0);
+}
+
+static void
+axis(struct dev *d, int code, int v)
+{
+	float n = norm(d, code, v);
+	switch (code) {
+	case ABS_X:
+		d->stick[0] = n;
+		if (!mouse)
+			dirs(d, SRC_STICK, n, LEFT, RIGHT);
+		break;
+	case ABS_Y:
+		d->stick[1] = n;
+		if (!mouse)
+			dirs(d, SRC_STICK, n, UP, DOWN);
+		break;
+	case ABS_RX: d->stick[2] = n; break;
+	case ABS_RY: d->stick[3] = n; break;
+	/* on the Deck the hats are the trackpads, its d-pad sends keys */
+	case ABS_HAT0X: if (!d->dpadkeys) dirs(d, SRC_HAT, n, LEFT, RIGHT); break;
+	case ABS_HAT0Y: if (!d->dpadkeys) dirs(d, SRC_HAT, n, UP, DOWN); break;
+	case ABS_Z: if (d->rtrig) set(d, L2, SRC_TRIG, n > 0); break;
+	case ABS_RZ: if (d->rtrig) set(d, R2, SRC_TRIG, n > 0); break;
+	case ABS_BRAKE: case ABS_HAT2Y: set(d, L2, SRC_TRIG, n > 0); break;
+	case ABS_GAS: case ABS_HAT2X: set(d, R2, SRC_TRIG, n > 0); break;
+	}
+}
+
+static int
+keybtn(int code)
+{
+	switch (code) {
+	case BTN_SOUTH: return A;
+	case BTN_EAST: return B;
+	case BTN_X: return X;
+	case BTN_Y: return Y;
+	case BTN_TL: return L1;
+	case BTN_TR: return R1;
+	case BTN_TL2: return L2;
+	case BTN_TR2: return R2;
+	case BTN_SELECT: return SELECT;
+	case BTN_START: return START;
+	case BTN_MODE: return HOME;
+	case BTN_THUMBL: return L3;
+	case BTN_THUMBR: return R3;
+	case BTN_BASE: return QAM;
+	case BTN_TRIGGER_HAPPY1: return P1;
+	case BTN_TRIGGER_HAPPY2: return P2;
+	case BTN_TRIGGER_HAPPY3: return P3;
+	case BTN_TRIGGER_HAPPY4: return P4;
+	case BTN_DPAD_UP: return UP;
+	case BTN_DPAD_DOWN: return DOWN;
+	case BTN_DPAD_LEFT: return LEFT;
+	case BTN_DPAD_RIGHT: return RIGHT;
+	}
+	return -1;
+}
+
+static void
+event(struct dev *d, int type, int code, int val)
+{
+	int b;
+	if (type == EV_KEY && val != 2 && (b = keybtn(code)) >= 0)
+		set(d, b, SRC_KEY, val);
+	else if (type == EV_ABS && code < ABS_CNT)
+		axis(d, code, val);
+}
+
+static void
+adddev(const char *path)
+{
+	unsigned long keys[KEY_CNT / (8 * sizeof(long)) + 1] = { 0 };
+	unsigned long absb[ABS_CNT / (8 * sizeof(long)) + 1] = { 0 };
+	char name[128] = "";
+	struct dev *d;
+	int i, fd;
+
+	for (i = 0; i < ndev; i++)
+		if (!strcmp(devs[i].path, path))
+			return;
+	if (ndev == MAXDEV || (fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
+		return;
+	ioctl(fd, EVIOCGNAME(sizeof name - 1), name);
+	if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !BIT(keys, BTN_SOUTH)
+			|| strstr(name, "glue-pad")) {
+		close(fd);
+		return;
+	}
+	d = &devs[ndev++];
+	memset(d, 0, sizeof *d);
+	d->fd = fd;
+	snprintf(d->path, sizeof d->path, "%s", path);
+	d->dpadkeys = BIT(keys, BTN_DPAD_UP);
+	ioctl(fd, EVIOCGBIT(EV_ABS, sizeof absb), absb);
+	for (i = 0; i < ABS_CNT; i++)
+		if (BIT(absb, i))
+			ioctl(fd, EVIOCGABS(i), &d->abs[i]);
+	d->rtrig = BIT(absb, ABS_RX);
+	if (grab)
+		ioctl(fd, EVIOCGRAB, 1);
+	out("pad add %s", name);
+}
+
+static void
+deldev(int i)
+{
+	struct dev *d = &devs[i];
+	int b, s;
+	for (b = 0; b < NBTN; b++)
+		for (s = 1; s <= SRC_TRIG; s <<= 1)
+			set(d, b, s, 0);
+	close(d->fd);
+	devs[i] = devs[--ndev];
+	out("pad remove");
+}
+
+static void
+scan(void)
+{
+	DIR *dir = opendir("/dev/input");
+	struct dirent *e;
+	char p[300];
+	if (!dir)
+		return;
+	while ((e = readdir(dir)))
+		if (!strncmp(e->d_name, "event", 5)) {
+			snprintf(p, sizeof p, "/dev/input/%s", e->d_name);
+			adddev(p);
+		}
+	closedir(dir);
+}
+
+static int
+bindcmp(const void *a, const void *b)
+{
+	const unsigned *x = a, *y = b;
+	return __builtin_popcount(*y) - __builtin_popcount(*x);
+}
+
+/* longer combos first, so home+y wins over y */
+static void
+loadbinds(void)
+{
+	char line[512], *p, *cmd, *eq, *save;
+	unsigned mask;
+	int b, bad;
+	FILE *f;
+
+	while (nbind)
+		free(binds[--nbind].cmd);
+	if (!(f = fopen(cfgpath, "r")) && !(f = fopen("/etc/glue-pad/binds.conf", "r")))
+		return;
+	while (fgets(line, sizeof line, f) && nbind < MAXBIND) {
+		if (line[0] == '#' || !(eq = strchr(line, '=')))
+			continue;
+		*eq = 0;
+		mask = bad = 0;
+		for (p = strtok_r(line, "+ \t", &save); p; p = strtok_r(NULL, "+ \t", &save)) {
+			for (b = 0; b < NBTN && strcmp(names[b], p); b++)
+				;
+			if (b == NBTN)
+				bad = 1;
+			else
+				mask |= 1u << b;
+		}
+		for (cmd = eq + 1; *cmd == ' ' || *cmd == '\t'; cmd++)
+			;
+		cmd[strcspn(cmd, "\n")] = 0;
+		if (bad || !mask || !*cmd) {
+			fprintf(stderr, "glue-pad: skipped bind for %s\n", line);
+			continue;
+		}
+		binds[nbind].mask = mask;
+		binds[nbind++].cmd = strdup(cmd);
+	}
+	fclose(f);
+	qsort(binds, nbind, sizeof *binds, bindcmp);
+	out("binds %d", nbind);
+}
+
+static float
+curve(float n)
+{
+	float a = n < 0 ? -n : n;
+	if (a < 0.15f)
+		return 0;
+	a = (a - 0.15f) / 0.85f;
+	if (a > 1)
+		a = 1;
+	return n < 0 ? -a * a : a * a;
+}
+
+/* left stick moves the pointer, right stick scrolls */
+static int
+mousemove(int doit)
+{
+	float lx = 0, ly = 0, ry = 0;
+	int i, ix, iy, is;
+	for (i = 0; i < ndev; i++) {
+		lx += devs[i].stick[0];
+		ly += devs[i].stick[1];
+		ry += devs[i].stick[3];
+	}
+	lx = curve(lx), ly = curve(ly), ry = curve(ry);
+	if (!doit)
+		return lx != 0 || ly != 0 || ry != 0;
+	accx += lx * 22;
+	accy += ly * 22;
+	accs += ry * 0.4f;
+	ix = (int)accx, iy = (int)accy, is = (int)accs;
+	accx -= ix, accy -= iy, accs -= is;
+	if (ix)
+		emit(EV_REL, REL_X, ix);
+	if (iy)
+		emit(EV_REL, REL_Y, iy);
+	if (is)
+		emit(EV_REL, REL_WHEEL, -is);
+	if (ix || iy || is)
+		emit(EV_SYN, SYN_REPORT, 0);
+	return 1;
+}
+
+static int
+timeout(void)
+{
+	long t = now(), next = -1;
+	if (hstate == H_DOWN || hstate == H_WAIT)
+		next = hdeadline;
+	if (rep >= 0 && (next < 0 || repat < next))
+		next = repat;
+	if (mouse && mousemove(0) && (next < 0 || mousetick < next))
+		next = mousetick;
+	return next < 0 ? -1 : next > t ? (int)(next - t) : 0;
+}
+
+static void
+tick(void)
+{
+	long t = now();
+	if (hstate == H_DOWN && t >= hdeadline) {
+		hstate = H_HELD;
+		out("home hold");
+	}
+	if (hstate == H_WAIT && t >= hdeadline)
+		hometap();
+	if (rep >= 0 && t >= repat) {
+		out("nav %s", names[rep]);
+		repat = t + RATEMS;
+	}
+	if (mouse && t >= mousetick && mousemove(0)) {
+		mousemove(1);
+		mousetick = t + TICKMS;
+	}
+}
+
+static void
+command(char *l)
+{
+	int i;
+	if (!strncmp(l, "grab ", 5)) {
+		grab = atoi(l + 5);
+		for (i = 0; i < ndev; i++)
+			if (!testmode)
+				ioctl(devs[i].fd, EVIOCGRAB, grab);
+		out("grab %d", grab);
+	} else if (!strncmp(l, "mouse ", 6)) {
+		setmouse(atoi(l + 6));
+	}
+}
+
+/* reads whole lines from fd into buf, calls fn for each; returns 0 on EOF */
+static int
+lines(int fd, char *buf, size_t size, size_t *len, void (*fn)(char *))
+{
+	ssize_t n = read(fd, buf + *len, size - 1 - *len);
+	char *nl;
+	if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+		return 0;
+	if (n > 0)
+		*len += n;
+	buf[*len] = 0;
+	while ((nl = strchr(buf, '\n'))) {
+		*nl = 0;
+		fn(buf);
+		*len -= nl + 1 - buf;
+		memmove(buf, nl + 1, *len + 1);
+	}
+	if (*len == size - 1)
+		*len = 0;
+	return 1;
+}
+
+/* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes */
+static void
+testline(char *l)
+{
+	int code, val;
+	if (sscanf(l + 1, "%d %d", &code, &val) == 2)
+		event(&devs[0], l[0] == 'k' ? EV_KEY : EV_ABS, code, val);
+}
+
+int
+main(int argc, char **argv)
+{
+	static char inbuf[512], tbuf[512];
+	size_t inlen = 0, tlen = 0;
+	struct pollfd pfd[MAXDEV + 3];
+	const char *test = NULL, *home = getenv("HOME"), *xdg = getenv("XDG_CONFIG_HOME");
+	char ibuf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+	int opt, i, n, ino, wdev = -1, wcfg = -1, stdin_open = 1, startmouse = 0;
+
+	while ((opt = getopt(argc, argv, "c:t:m")) != -1) {
+		if (opt == 'c')
+			snprintf(cfgpath, sizeof cfgpath, "%s", optarg);
+		else if (opt == 't')
+			test = optarg;
+		else if (opt == 'm')
+			startmouse = 1;
+		else {
+			fprintf(stderr, "usage: glue-pad [-m] [-c binds.conf] [-t fifo]\n");
+			return 2;
+		}
+	}
+	if (!*cfgpath)
+		snprintf(cfgpath, sizeof cfgpath, "%s%s/glue-pad/binds.conf", xdg && *xdg ? xdg : home ? home : "",
+			xdg && *xdg ? "" : "/.config");
+	snprintf(cfgdir, sizeof cfgdir, "%s", cfgpath);
+	if (strrchr(cfgdir, '/'))
+		*strrchr(cfgdir, '/') = 0;
+	prctl(PR_SET_PDEATHSIG, SIGTERM);
+	signal(SIGCHLD, SIG_IGN);
+	signal(SIGPIPE, SIG_DFL);
+	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
+
+	loadbinds();
+	ino = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	mkdir(cfgdir, 0755);
+	wcfg = inotify_add_watch(ino, cfgdir, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE);
+	if (test) {
+		testmode = 1;
+		ndev = 1;
+		devs[0].fd = open(test, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+		devs[0].rtrig = 1;
+		for (i = 0; i < ABS_CNT; i++) {
+			devs[0].abs[i].minimum = i == ABS_Z || i == ABS_RZ ? 0 : -32768;
+			devs[0].abs[i].maximum = i == ABS_Z || i == ABS_RZ ? 255 : 32767;
+		}
+		devs[0].abs[ABS_HAT0X].minimum = devs[0].abs[ABS_HAT0Y].minimum = -1;
+		devs[0].abs[ABS_HAT0X].maximum = devs[0].abs[ABS_HAT0Y].maximum = 1;
+		if (devs[0].fd < 0) {
+			perror(test);
+			return 1;
+		}
+	} else {
+		wdev = inotify_add_watch(ino, "/dev/input", IN_CREATE | IN_ATTRIB);
+		scan();
+	}
+	if (startmouse)
+		setmouse(1);
+	out("ready");
+
+	for (;;) {
+		pfd[0] = (struct pollfd){ .fd = stdin_open ? 0 : -1, .events = POLLIN };
+		pfd[1] = (struct pollfd){ .fd = ino, .events = POLLIN };
+		for (i = 0; i < ndev; i++)
+			pfd[2 + i] = (struct pollfd){ .fd = devs[i].fd, .events = POLLIN };
+		n = ndev;
+		if (poll(pfd, 2 + n, timeout()) < 0 && errno != EINTR)
+			return 1;
+		if (pfd[0].revents && !lines(0, inbuf, sizeof inbuf, &inlen, command))
+			stdin_open = 0;
+		if (pfd[1].revents & POLLIN) {
+			ssize_t len = read(ino, ibuf, sizeof ibuf);
+			char *p;
+			for (p = ibuf; len > 0 && p < ibuf + len;) {
+				struct inotify_event *e = (struct inotify_event *)p;
+				char path[300];
+				if (e->wd == wdev && e->len && !strncmp(e->name, "event", 5)) {
+					snprintf(path, sizeof path, "/dev/input/%s", e->name);
+					adddev(path);
+				} else if (e->wd == wcfg && e->len && !strcmp(e->name, strrchr(cfgpath, '/') + 1)) {
+					loadbinds();
+				}
+				p += sizeof *e + e->len;
+			}
+		}
+		for (i = n - 1; i >= 0; i--) {
+			struct input_event ev[64];
+			ssize_t r;
+			int k;
+			if (!pfd[2 + i].revents)
+				continue;
+			if (testmode) {
+				lines(devs[i].fd, tbuf, sizeof tbuf, &tlen, testline);
+				continue;
+			}
+			r = read(devs[i].fd, ev, sizeof ev);
+			if (r < 0 && errno != EAGAIN && errno != EINTR) {
+				deldev(i);
+				continue;
+			}
+			for (k = 0; r > 0 && k < (int)(r / sizeof *ev); k++)
+				event(&devs[i], ev[k].type, ev[k].code, ev[k].value);
+		}
+		tick();
+	}
+}

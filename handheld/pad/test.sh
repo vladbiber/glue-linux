@@ -1,0 +1,60 @@
+#!/bin/sh
+# Feeds glue-pad a fake pad through a FIFO and checks what it prints.
+set -u
+D=$(cd "$(dirname "$0")" && pwd)
+W=$(mktemp -d "${TMPDIR:-/tmp}/glue-pad.XXXXXX")
+PID=
+trap 'kill $PID 2>/dev/null; rm -rf "$W"' EXIT
+mkfifo "$W/pad" "$W/in"
+cat > "$W/binds.conf" <<B
+home+y = @keyboard
+qam = @quickmenu
+select+start = touch $W/ran
+B
+exec 3<>"$W/in"
+"$D/glue-pad" -t "$W/pad" -c "$W/binds.conf" <&3 >>"$W/out" 2>"$W/err" &
+PID=$!
+exec 4>"$W/pad"
+sleep 0.2
+k() { echo "k $1 $2" >&4; }
+a() { echo "a $1 $2" >&4; }
+mark() { sleep "${2:-0.05}"; echo "-- $1" >> "$W/out"; }
+fails=0
+# lines printed between two marks
+between() { sed -n "/^-- $1\$/,/^-- $2\$/p" "$W/out" | grep -v '^--'; }
+ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails+1)); fi; }
+
+mark start
+k 304 1; k 304 0;                       mark press
+k 316 1; sleep 0.05; k 316 0; sleep 0.4; mark tap
+k 316 1; k 316 0; sleep 0.08; k 316 1; sleep 0.05; k 316 0; sleep 0.4; mark double
+k 316 1; sleep 0.45; k 311 1; k 311 0; k 310 1; k 310 0; k 316 0; mark hold
+k 316 1; sleep 0.05; k 310 1; k 310 0; k 316 0; mark quick
+k 316 1; k 316 0; k 304 1; k 304 0;     mark tapthen
+a 1 -32768; sleep 0.65; a 1 0;          mark stick
+a 16 -1; a 16 0;                        mark hat
+a 2 255; a 2 0;                         mark trigger
+k 316 1; k 308 1; k 308 0; k 316 0; sleep 0.4; mark bind
+k 294 1; k 294 0;                       mark single
+k 314 1; k 315 1; k 315 0; k 314 0;     mark cmd 0.3
+echo "mouse 1" >&3; sleep 0.1; k 304 1; k 304 0; echo "mouse 0" >&3; mark mouse 0.15
+echo "home+a = @x" > "$W/binds.conf";   mark reload 0.3
+
+ok "ready and binds read"     'grep -qx "binds 3" "$W/out" && grep -qx ready "$W/out"'
+ok "a press and release"      '[ "$(between start press | tr "\n" ,)" = "press a,release a," ]'
+ok "home tap"                 '[ "$(between press tap)" = "home tap" ]'
+ok "home double, no tap"      '[ "$(between tap double)" = "home double" ]'
+ok "hold, next, prev, release" '[ "$(between double hold | tr "\n" ,)" = "home hold,home next,home prev,home release," ]'
+ok "home+l1 before hold time" '[ "$(between hold quick | tr "\n" ,)" = "home hold,home prev,home release," ]'
+ok "tap resolves on next press" '[ "$(between quick tapthen | tr "\n" ,)" = "home tap,press a,release a," ]'
+ok "stick nav repeats"        '[ "$(between tapthen stick | grep -c "^nav up$")" -ge 3 ]'
+ok "hat nav"                  '[ "$(between stick hat)" = "nav left" ]'
+ok "analog trigger"           '[ "$(between hat trigger | tr "\n" ,)" = "press l2,release l2," ]'
+ok "home+y bind, no home tap" '[ "$(between trigger bind)" = "action keyboard" ]'
+ok "single button bind"       '[ "$(between bind single)" = "action quickmenu" ]'
+ok "command bind runs"        '[ -e "$W/ran" ]'
+ok "mouse mode clicks"        '[ "$(between cmd mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,mouse 0," ]'
+ok "binds reload on save"     '[ "$(between mouse reload)" = "binds 1" ]'
+kill -0 $PID 2>/dev/null; ok "still running" '[ $? -eq 0 ]'
+[ $fails -eq 0 ] && echo "all passed" || { cat "$W/out"; cat "$W/err"; }
+exit $fails
