@@ -21,6 +21,8 @@ Singleton {
 
     onActiveChanged: if (active) recent = [active].concat(recent.filter(t => t !== active))
     onListChanged: {
+        // Hyprland.toplevels stays empty until asked; activate() looks windows up there
+        Hyprland.refreshToplevels();
         recent = recent.filter(t => list.indexOf(t) >= 0);
         if (list.length > _last && list.length > 0)
             opened(list[list.length - 1]);
