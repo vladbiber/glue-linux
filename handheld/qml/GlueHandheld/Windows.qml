@@ -19,6 +19,8 @@ Singleton {
 
     signal opened(var toplevel)
 
+    // a restarted shell finds apps already open, so onListChanged never fires for them
+    Component.onCompleted: Hyprland.refreshToplevels()
     onActiveChanged: if (active) recent = [active].concat(recent.filter(t => t !== active))
     onListChanged: {
         // Hyprland.toplevels stays empty until asked; activate() looks windows up there
