@@ -38,21 +38,28 @@ easy enough for someone who has never installed Linux.
 
 ## Download
 
-**[Glue Linux Beta 2026-10-29](https://archive.org/details/glue-runit-20261029-x86_64)**
-(`glue-runit-20261029-x86_64.iso`, 2.9 GB, on the Internet Archive):
-[direct download](https://archive.org/download/glue-runit-20261029-x86_64/glue-runit-20261029-x86_64.iso)
-or [torrent](https://archive.org/download/glue-runit-20261029-x86_64/glue-runit-20261029-x86_64_archive.torrent),
+**[Glue Linux Beta 2026-12-09](https://archive.org/details/glue-runit-20261209-x86_64)**
+(`glue-runit-20261209-x86_64.iso`, 3.1 GB, on the Internet Archive):
+[direct download](https://archive.org/download/glue-runit-20261209-x86_64/glue-runit-20261209-x86_64.iso)
+or [torrent](https://archive.org/download/glue-runit-20261209-x86_64/glue-runit-20261209-x86_64_archive.torrent),
 usually the faster of the two.
+
+**[Glue Handheld 2026-12-09](https://archive.org/details/glue-runit-20261209-x86_64-handheld)**
+(`glue-runit-20261209-x86_64-handheld.iso`, 3.3 GB), the edition for the Steam Deck and the ROG Ally:
+[direct download](https://archive.org/download/glue-runit-20261209-x86_64-handheld/glue-runit-20261209-x86_64-handheld.iso)
+or [torrent](https://archive.org/download/glue-runit-20261209-x86_64-handheld/glue-runit-20261209-x86_64-handheld_archive.torrent).
+It has only been tested in a virtual machine so far, not on a real handheld.
 
 Download the `.sha256` and `.sig` files next to the ISO and check it:
 
 ```sh
-sha256sum -c glue-runit-20261029-x86_64.iso.sha256
+sha256sum -c glue-runit-20261209-x86_64.iso.sha256
 curl -LO https://raw.githubusercontent.com/vladbiber/glue-linux/main/packages/glue-keyring/glue.gpg
 gpg --import glue.gpg
-gpg --verify glue-runit-20261029-x86_64.iso.sig glue-runit-20261029-x86_64.iso
+gpg --verify glue-runit-20261209-x86_64.iso.sig glue-runit-20261209-x86_64.iso
 ```
 
+For the handheld ISO use the same commands with `glue-runit-20261209-x86_64-handheld`.
 The signature must come from `AD7968C58A7207B04514DB731B8E340953FBCD66`,
 the same key that signs the [glue] repository.
 
