@@ -59,6 +59,7 @@ docker run --rm $RUN_TTY \
     -e GLUE_PKGS="${GLUE_PKGS:-}" \
     $SRC_ENV \
     -e GLUE_REPO_ONLY="${GLUE_REPO_ONLY:-0}" \
+    -e GLUE_EDITION="${GLUE_EDITION:-}" \
     "$IMAGE"
 
 echo

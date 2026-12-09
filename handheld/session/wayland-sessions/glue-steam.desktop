@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Steam Gaming Mode
+Comment=Steam console mode under gamescope
+Exec=glue-handheld-gamemode
+Type=Application
+TryExec=gamescope

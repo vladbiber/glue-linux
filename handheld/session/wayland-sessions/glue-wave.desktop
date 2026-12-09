@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Glue Wave
+Comment=Classic cross-shaped menu on a flowing wave
+Exec=glue-handheld-session wave
+Type=Application
+DesktopNames=gluewc
+TryExec=gluewc

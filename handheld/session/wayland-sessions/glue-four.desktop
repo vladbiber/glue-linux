@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Glue Four
+Comment=Tile row home screen on a blue wave
+Exec=glue-handheld-session four
+Type=Application
+DesktopNames=gluewc
+TryExec=gluewc

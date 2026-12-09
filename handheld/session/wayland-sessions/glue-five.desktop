@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Glue Five
+Comment=Big tile home screen with full-screen game art
+Exec=glue-handheld-session five
+Type=Application
+DesktopNames=gluewc
+TryExec=gluewc

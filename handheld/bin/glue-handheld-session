@@ -1,0 +1,15 @@
+#!/bin/sh
+# glue-handheld-session SHELL: what the login screen runs for a handheld desktop.
+shell=${1:-home}
+data=${GLUE_HANDHELD_DATA:-/usr/share/glue-handheld}
+[ -d "$data/shells/$shell" ] || shell=home
+cfg="${XDG_RUNTIME_DIR:-/tmp}/glue-handheld-gluewc.conf"
+user="${XDG_CONFIG_HOME:-$HOME/.config}/glue-handheld/gluewc.conf"
+{
+	cat "$data/session/gluewc.conf"
+	glue-handheld-output
+	# user overrides last, so they win
+	[ -r "$user" ] && cat "$user"
+} > "$cfg"
+export GLUEWC_CONFIG="$cfg"
+exec gluewc-session -s "glue-handheld-shell $shell"

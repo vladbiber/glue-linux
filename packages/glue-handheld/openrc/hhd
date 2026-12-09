@@ -1,0 +1,10 @@
+#!/usr/bin/openrc-run
+# hhd - Handheld Daemon (controllers, TDP); idles on the Steam Deck
+description="Handheld Daemon"
+command=/usr/lib/glue-handheld/bin/hhd-run
+command_background=yes
+pidfile=/run/hhd.pid
+
+depend() {
+    after udev
+}

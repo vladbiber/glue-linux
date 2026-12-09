@@ -1,0 +1,29 @@
+# Maintainer: Glue Linux
+# From Arch extra; not in the Artix repos. hhd (Handheld Daemon) needs it.
+pkgname=python-pyroute2
+pkgver=0.9.7
+pkgrel=1
+pkgdesc="A pure Python netlink and Linux network configuration library"
+arch=('any')
+url="https://docs.pyroute2.org/"
+license=('GPL-2.0-or-later OR Apache-2.0')
+depends=('python')
+makedepends=('python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+source=("pyroute2-$pkgver.tar.gz::https://github.com/svinota/pyroute2/archive/$pkgver.tar.gz")
+sha512sums=('368a7b938bfa8995bae742a547cacff20415b56c4982135349decf8274173a8d42fd26632d811569d496303558a6fbb3160529f134bb4eb9b4b55cb003a0f6f6')
+
+prepare() {
+    cd "pyroute2-$pkgver"
+    # no git tag in the tarball to read the version from
+    sed -i "s/version = get_project_version.*$/version = '$pkgver'/" util/update_version.py
+}
+
+build() {
+    cd "pyroute2-$pkgver"
+    python -m build --wheel --no-isolation
+}
+
+package() {
+    cd "pyroute2-$pkgver"
+    python -m installer --destdir="$pkgdir" dist/*.whl
+}

@@ -1,0 +1,5 @@
+# hhd - Handheld Daemon (controllers, TDP); idles on the Steam Deck
+type = process
+command = /usr/lib/glue-handheld/bin/hhd-run
+restart = true
+waits-for = udevd

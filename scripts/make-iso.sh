@@ -21,6 +21,10 @@ echo ">>> [2/4] build custom packages -> [glue] repo"
 mkdir -p "$REPO"
 # stage pacman.conf next to the installer PKGBUILD (makepkg can't take ../.. paths)
 cp "$ROOT/repo/pacman.conf" "$ROOT/packages/glue-installer/pacman.conf"
+# same for the handheld edition's tree (bench output stays behind)
+rm -rf "$ROOT/packages/glue-handheld/handheld"
+cp -a "$ROOT/handheld" "$ROOT/packages/glue-handheld/handheld"
+rm -rf "$ROOT/packages/glue-handheld/handheld/tests/out"
 chown -R builder:builder "$ROOT/repo" "$ROOT/packages"
 # Register the (initially empty) [glue] repo with the build container's
 # pacman BEFORE building: later packages in the loop depend on earlier ones
@@ -69,7 +73,7 @@ for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-secu
            ttf-material-symbols-variable ttf-rubik-vf ttf-google-sans-flex ttf-readex-pro otf-space-grotesk \
            swappy libcava qt6-m3shapes python-materialyoucolor matugen caelestia-cli caelestia-shell \
            wlogout ii-vynx glue-hyprland xdg-desktop-portal-wlr \
-           glue-apps glue-welcome glue-installer glue-calamares-config \
+           glue-apps glue-welcome glue-installer glue-calamares-config python-pyroute2 glue-handheld \
            librespot spotc ctify creader; do
     # GLUE_PKGS="a b" rebuilds only those; the rest come from the persisted repo
     if [ -n "${GLUE_PKGS:-}" ] && ls "$REPO/$pkg"-[0-9r]*.pkg.tar.* >/dev/null 2>&1; then
@@ -116,6 +120,8 @@ pacman -Sy --noconfirm || true
 for isoconf in /usr/share/artools/pacman.conf.d/iso*-x86_64.conf; do
     [ -f "$isoconf" ] || continue
     grep -q '^\[glue\]' "$isoconf" && continue
+    # Steam lives in Artix's multilib
+    [ "${GLUE_EDITION:-}" = handheld ] && printf '\n[lib32]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$isoconf"
     cat >> "$isoconf" <<EOF
 
 [cachyos]
@@ -138,6 +144,18 @@ PROFILES=/usr/share/artools/iso-profiles
 [ -d "$PROFILES" ] || PROFILES=$(buildiso -q 2>/dev/null; echo /usr/share/artools/iso-profiles)
 git clone --depth=1 https://gitea.artixlinux.org/artix/iso-profiles "$PROFILES" 2>/dev/null || true
 cp -r "$ROOT/iso-profile/glue" "$PROFILES/glue"
+if [ "${GLUE_EDITION:-}" = handheld ]; then
+    # handheld edition: Steam + device support, the console-style live desktop, hhd running
+    sed -i "/^    - glue-branding\$/r $ROOT/iso-profile/handheld/packages" "$PROFILES/glue/profile.yaml"
+    sed -i 's/^    - NetworkManager$/&\n    - hhd/' "$PROFILES/glue/profile.yaml"
+    cp -a "$ROOT/iso-profile/handheld/root-overlay/." "$PROFILES/glue/root-overlay/"
+    # the live user drives uinput (the pad's mouse mode); artools hardcodes the groups
+    sed -i 's/local -r grps="users,/&input,/' /usr/share/artools/lib/iso/config.sh
+    grep -q 'grps="users,input,' /usr/share/artools/lib/iso/config.sh &&
+        grep -q '^    - glue-handheld$' "$PROFILES/glue/profile.yaml" &&
+        grep -q '^    - hhd$' "$PROFILES/glue/profile.yaml" || {
+        echo "!! could not apply the handheld edition to the profile" >&2; exit 1; }
+fi
 
 # carry the built repo + pacman.conf into the live root so the installed
 # system (and the live installer) can pull our packages
@@ -181,4 +199,7 @@ buildiso -p glue -i runit || {
 rm -f "$OUT"/*.iso 2>/dev/null || true
 find "$ISO_POOL" /var/lib/artools /root/artools-workspace /var/cache/artools \
     -name '*.iso' -exec cp -v {} "$OUT/" \; 2>/dev/null || true
+if [ "${GLUE_EDITION:-}" = handheld ]; then
+    for f in "$OUT"/*.iso; do mv -v "$f" "${f%.iso}-handheld.iso"; done
+fi
 echo ">>> ISO(s) in $OUT:"; ls -lh "$OUT" || true

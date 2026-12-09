@@ -1,0 +1,3 @@
+#!/bin/sh
+# hhd - Handheld Daemon (controllers, TDP); idles on the Steam Deck
+exec /usr/lib/glue-handheld/bin/hhd-run 2>&1

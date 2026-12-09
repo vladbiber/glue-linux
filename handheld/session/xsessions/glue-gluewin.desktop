@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=gluewin (controller)
+Comment=Windows-style desktop, the controller works as a mouse
+Exec=glue-handheld-gluewin
+Type=XSession
+TryExec=gluewin

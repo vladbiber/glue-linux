@@ -142,6 +142,9 @@ if [ "${1:-}" = "--inner" ]; then
     (wait_wayland && { network_first
         if command -v glue-welcome >/dev/null 2>&1; then exec glue-welcome
         else exec glue-install-gui; fi; }) &
+    # handheld edition: the console-style desktop instead of glueqs
+    [ "$(cat /etc/glue/edition 2>/dev/null)" = handheld ] &&
+        command -v glue-handheld-session >/dev/null 2>&1 && exec glue-handheld-session home
     (wait_wayland && [ -x "$WALLPAPER_INIT" ] && exec "$WALLPAPER_INIT" gluewc glueqs) &
     if command -v glueqs >/dev/null 2>&1; then
     (

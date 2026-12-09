@@ -1,0 +1,14 @@
+    # --- handheld edition (GLUE_EDITION=handheld) ---
+    - glue-handheld
+    - steam
+    # AMD on the Deck and the Ally: name the providers so the install never prompts
+    - lib32-vulkan-radeon
+    - lib32-libglvnd
+    - lib32-mesa
+    - gamescope
+    - foot
+    # Ally, Legion Go, GPD: controllers and TDP; idles on the Deck
+    - hhd
+    # Deck OLED audio DSP firmware + UCM, and its Wi-Fi/Bluetooth firmware
+    - steamdeck-dsp
+    - steamdeck-firmware

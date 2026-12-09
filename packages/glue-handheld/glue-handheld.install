@@ -1,0 +1,7 @@
+post_install() {
+    echo ">>> glue-handheld: players need the 'input' group for the controller:"
+    echo "    usermod -aG input <user>"
+}
+post_upgrade() {
+    :
+}

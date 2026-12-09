@@ -1,0 +1,4 @@
+#!/bin/sh
+# hhd drives the Ally/Legion/GPD controllers; on the Deck Steam owns the controller
+[ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Valve ] && exec sleep infinity
+exec nice -n -12 hhd

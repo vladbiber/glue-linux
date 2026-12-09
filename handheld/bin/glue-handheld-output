@@ -1,0 +1,11 @@
+#!/bin/sh
+# gluewc output lines for the handheld this runs on; nothing for other machines.
+dmi=${GLUE_DMI_DIR:-/sys/class/dmi/id}
+vendor=$(cat "$dmi/sys_vendor" 2>/dev/null)
+product=$(cat "$dmi/product_name" 2>/dev/null)
+case "$vendor:$product" in
+Valve:Jupiter* | Valve:Galileo*)
+	# the panel is mounted portrait (800x1280); touch follows the rotation
+	echo "output = eDP-1 transform=270" ;;
+esac
+# the Ally needs nothing: its panel is landscape, and scale 1 keeps XWayland games sharp

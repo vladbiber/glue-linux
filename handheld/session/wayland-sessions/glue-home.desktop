@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Glue Home
+Comment=Console-style home screen with your games, recents, folders and open apps
+Exec=glue-handheld-session home
+Type=Application
+DesktopNames=gluewc
+TryExec=gluewc

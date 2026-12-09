@@ -1,0 +1,23 @@
+#!/bin/sh
+# glue-handheld-shell SHELL: run inside gluewc; starts Steam if asked, then keeps the desktop up.
+shell=${1:-home}
+data=${GLUE_HANDHELD_DATA:-/usr/share/glue-handheld}
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/glue-handheld/settings.json"
+if grep -Eq '"steamAutostart"[[:space:]]*:[[:space:]]*true' "$settings" 2>/dev/null &&
+	command -v steam >/dev/null; then
+	steam -silent >/dev/null 2>&1 &
+fi
+export QML_IMPORT_PATH="$data/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+export HYPRLAND_INSTANCE_SIGNATURE="gluewc-$WAYLAND_DISPLAY"
+log="${XDG_STATE_HOME:-$HOME/.local/state}/glue-handheld.log"
+mkdir -p "${log%/*}"
+# without the desktop the pad has nowhere to go: restart it, but not in a tight loop
+fails=0
+while :; do
+	start=$(date +%s)
+	qs -p "$data/shells/$shell" >>"$log" 2>&1
+	[ $(($(date +%s) - start)) -gt 30 ] && fails=0
+	fails=$((fails + 1))
+	[ "$fails" -gt 5 ] && exec qs -p "$data/shells/home" >>"$log" 2>&1
+	sleep 1
+done

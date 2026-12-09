@@ -1,0 +1,60 @@
+# Maintainer: Glue Linux
+# The handheld tree (handheld/ of this repo) is staged next to this PKGBUILD
+# by scripts/make-iso.sh - makepkg won't resolve ../../ relative source paths.
+pkgname=glue-handheld
+pkgver=1
+pkgrel=1
+pkgdesc="Glue Linux handheld edition: controller daemon, console-style home screens, login screen and sessions"
+arch=('x86_64')
+url="https://github.com/vladbiber/glue-linux"
+license=('GPL-3.0-or-later')
+depends=('gluewc' 'quickshell' 'wtype' 'grim' 'python' 'brightnessctl' 'wireplumber'
+         'networkmanager' 'noto-fonts')
+optdepends=('steam: games on the home screen'
+            'gamescope: Steam Gaming Mode session'
+            'gluewin: Windows-style session with the controller as mouse'
+            'foot: terminal used by the desktops when no other is installed'
+            'hhd: controllers and TDP on the ROG Ally, Legion Go and GPD handhelds')
+backup=('etc/glue-pad/binds.conf')
+install=glue-handheld.install
+source=('70-glue-uinput.rules' 'glue-handheld-modules.conf')
+sha256sums=('SKIP' 'SKIP')
+
+prepare() {
+    rm -rf "$srcdir/handheld"
+    cp -a "$startdir/handheld" "$srcdir/handheld"
+}
+
+build() {
+    # -B: never package a binary built on the host
+    make -B -C "$srcdir/handheld/pad" glue-pad
+}
+
+check() {
+    cd "$srcdir/handheld/pad"
+    sh ./test.sh
+}
+
+package() {
+    local h="$srcdir/handheld" data="$pkgdir/usr/share/glue-handheld"
+    make -C "$h/pad" PREFIX=/usr DESTDIR="$pkgdir" install
+    install -Dm755 -t "$pkgdir/usr/bin" "$h"/bin/glue-handheld-*
+    install -Dm755 -t "$pkgdir/usr/lib/glue-handheld/bin" "$h"/libexec/*
+    install -dm755 "$data/shells"
+    cp -r "$h/qml" "$data/qml"
+    local s
+    for s in "$h"/shells/*/; do
+        s=$(basename "$s")
+        [ "$s" = demo ] || cp -r "$h/shells/$s" "$data/shells/$s"
+    done
+    install -Dm644 "$h/session/gluewc.conf" "$data/session/gluewc.conf"
+    install -Dm644 -t "$data/wallpapers" "$h"/wallpapers/*.jpg
+    install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" "$h"/session/wayland-sessions/*.desktop
+    install -Dm644 -t "$pkgdir/usr/share/xsessions" "$h"/session/xsessions/*.desktop
+    install -Dm644 "$srcdir/70-glue-uinput.rules" "$pkgdir/usr/lib/udev/rules.d/70-glue-uinput.rules"
+    install -Dm644 "$srcdir/glue-handheld-modules.conf" "$pkgdir/usr/lib/modules-load.d/glue-handheld.conf"
+    # hhd ships only systemd units
+    install -Dm644 "$startdir/dinit.d/hhd" "$pkgdir/etc/dinit.d/hhd"
+    install -Dm755 "$startdir/runit/hhd/run" "$pkgdir/etc/runit/sv/hhd/run"
+    install -Dm755 "$startdir/openrc/hhd" "$pkgdir/etc/init.d/hhd"
+}

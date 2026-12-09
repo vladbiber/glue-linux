@@ -1,0 +1,8 @@
+#!/bin/sh
+# gluewin X session for handhelds: the controller drives the pointer from the start.
+glue-pad -m >/dev/null 2>&1 &
+pad=$!
+gluewin-session "$@"
+status=$?
+kill "$pad" 2>/dev/null
+exit "$status"

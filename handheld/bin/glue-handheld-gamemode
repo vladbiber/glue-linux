@@ -1,0 +1,5 @@
+#!/bin/sh
+# Steam's console mode under gamescope; leaving it ends the session.
+# steamos-session-select ("Switch to Desktop") comes from our libexec dir
+export PATH="/usr/lib/glue-handheld/bin:$PATH"
+exec gamescope -e -f -- steam -gamepadui -steamos3
