@@ -18,7 +18,10 @@ hh_fakesteam() {
 	python3 - "$1" <<'PY'
 import sys, colorsys
 from pathlib import Path
-from PIL import Image, ImageDraw
+import subprocess
+from PIL import Image, ImageDraw, ImageFont
+fp = subprocess.run(["fc-match", "-f", "%{file}", "Noto Sans:bold"], capture_output=True, text=True).stdout
+font = ImageFont.truetype(fp, 120) if fp.endswith((".ttf", ".otf")) else ImageFont.load_default(120)
 home = Path(sys.argv[1]); s = home / ".local/share/Steam"
 games = [("2000", "Skyline Drift"), ("2001", "Hollow Pines"), ("2002", "Neon Harbor"),
          ("2003", "Ember Knights"), ("2004", "Tidebreaker"), ("2005", "Paper Comets"),
@@ -38,9 +41,10 @@ for i, (appid, name) in enumerate(games):
         dr.ellipse([w * 0.55, h * 0.1, w * 1.2, h * 0.1 + w * 0.65], fill=(min(r + 60, 255), min(g + 60, 255), min(b + 60, 255)))
         dr.text((w * 0.08, h * 0.8), name.upper(), fill=(255, 255, 255))
         im.save(d / fname, quality=85)
-    logo = Image.new("RGBA", (400, 120), (0, 0, 0, 0))
-    ImageDraw.Draw(logo).text((10, 40), name.upper(), fill=(255, 255, 255, 255))
-    logo.save(d / "logo.png")
+    # tightly cropped like Steam's logos, so the shells size it the way they will on a device
+    logo = Image.new("RGBA", (1400, 200), (0, 0, 0, 0))
+    ImageDraw.Draw(logo).text((10, 10), name.upper(), font=font, fill=(255, 255, 255, 255))
+    logo.crop(logo.getbbox()).save(d / "logo.png")
 PY
 }
 

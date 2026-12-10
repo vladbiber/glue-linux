@@ -1,8 +1,8 @@
 import QtQuick
 import GlueHandheld
 
-// Full-screen art of the focused item, crossfaded: Steam hero, else the cover
-// blurred and dimmed, else the wallpaper, else the navy gradient underneath.
+// Full-screen background, crossfaded: a chosen wallpaper, else the focused item's
+// Steam hero, else its cover blurred and dimmed, else the navy gradient underneath.
 Item {
     id: root
     property var app
@@ -10,12 +10,12 @@ Item {
     readonly property string wallpaper: Settings.data.wallpaper
     readonly property var spec: {
         const art = app?.art ?? {};
+        if (wallpaper)
+            return { src: wallpaper.indexOf("://") < 0 ? "file://" + wallpaper : wallpaper, blur: false };
         if (art.hero)
             return { src: "file://" + art.hero, blur: false };
         if (art.portrait)
             return { src: "file://" + art.portrait, blur: true };
-        if (wallpaper)
-            return { src: wallpaper.indexOf("://") < 0 ? "file://" + wallpaper : wallpaper, blur: false };
         return { src: "", blur: false };
     }
     onSpecChanged: {

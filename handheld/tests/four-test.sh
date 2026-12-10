@@ -14,14 +14,14 @@ settings() { cat "$HH_W/home/.config/glue-handheld/settings.json" 2>/dev/null; }
 hh_start four || exit 1
 ok "shell up, no QML errors"            '[ -z "$(hh_log)" ]'
 hh_shot four-home >/dev/null
-ok "home is the blue backdrop"          'bluish four-home 1000 600'
+ok "home is the blue backdrop"          'bluish four-home 60 600'
 
 hh_pad a; sleep 1.5;                     S1=$(hh_status)
 ok "A starts the first game"            'hh_stublog | grep -q "rungameid/2000" && echo "$S1" | grep -q "HEADLESS-1 1 0 1,"'
 hh_win web "Web Browser"
 hh_pad home;                             hh_shot four-running >/dev/null
 ok "running app gets its mark"          'green four-running 394 174'
-ok "row keeps the other games after a launch" '! bluish four-running 720 170'
+ok "row keeps the other games after a launch" '! bluish four-running 720 230'
 hh_pad right; hh_pad a; sleep 0.5;      S2=$(hh_status)
 ok "second tile is the running game, resumed not relaunched" 'echo "$S2" | grep -q "HEADLESS-1 1 0 " && [ "$(hh_stublog | grep -c rungameid/2000)" -eq 1 ]'
 

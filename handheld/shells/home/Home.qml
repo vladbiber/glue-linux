@@ -310,11 +310,11 @@ PanelWindow {
             asynchronous: true
         }
 
-        // the focused game's hero art, crossfaded; waits a moment so a fast scroll loads nothing
+        // the focused game's hero art, crossfaded, unless a wallpaper was chosen; waits so a fast scroll loads nothing
         Item {
             id: hero
             anchors.fill: parent
-            property string want: home.cur?.kind === "steam" && home.cur.art.hero ? "file://" + home.cur.art.hero : ""
+            property string want: !Settings.data.wallpaper && home.cur?.kind === "steam" && home.cur.art.hero ? "file://" + home.cur.art.hero : ""
             property bool flip: false
             onWantChanged: heroWait.restart()
             Timer {

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import GlueHandheld
 
 // The home screen: Games | Media, a row of tiles over the focused game's art,
@@ -48,6 +49,12 @@ PanelWindow {
     function uniq(list) {
         const seen = {};
         return list.filter(a => !seen[a.id] && (seen[a.id] = true));
+    }
+    function played(a) {
+        if (!a?.lastPlayed)
+            return "Not yet";
+        const days = Math.floor((Date.now() / 1000 - a.lastPlayed) / 86400);
+        return days < 1 ? "Today" : days < 2 ? "Yesterday" : Qt.formatDate(new Date(a.lastPlayed * 1000), "d MMM yyyy");
     }
     function clamp(v, lo, hi) {
         return Math.max(lo, Math.min(hi, v));
@@ -473,7 +480,7 @@ PanelWindow {
             id: logo
             readonly property string src: home.cur?.art?.logo ? "file://" + home.cur.art.logo : ""
             x: 0
-            y: home.bottom + 690 * home.s - height
+            y: home.bottom + 662 * home.s - height
             width: 560 * home.s
             height: 210 * home.s
             visible: src !== "" && status === Image.Ready
@@ -485,7 +492,7 @@ PanelWindow {
             asynchronous: true
         }
         Text {
-            y: home.bottom + 690 * home.s - height
+            y: home.bottom + 662 * home.s - height
             width: 640 * home.s
             visible: !logo.visible
             text: home.cur?.name ?? ""
@@ -525,6 +532,111 @@ PanelWindow {
                     height: width
                     name: "dots"
                     color: more.focused ? "#0b0d17" : "white"
+                }
+            }
+        }
+    }
+
+    // the focused game's card on the right, like the console's: art, kind, when it was last played
+    ClippingRectangle {
+        id: card
+        readonly property var a: home.cur
+        readonly property string art: a?.art?.header ? "file://" + a.art.header : a?.art?.portrait ? "file://" + a.art.portrait : ""
+        readonly property bool steam: a?.kind === "steam"
+        visible: home.zone !== "library" && !!a && (a.kind === "steam" || a.kind === "app")
+        anchors.right: parent.right
+        anchors.rightMargin: 142 * home.s
+        y: home.bottom + 774 * home.s - height
+        width: 360 * home.s
+        height: cardCol.height
+        radius: 16 * home.s
+        color: "#cc12151f"
+
+        Column {
+            id: cardCol
+            width: parent.width
+            Item {
+                width: parent.width
+                height: width * 0.72
+                Rectangle { anchors.fill: parent; color: "#1b1e2b"; visible: card.art === "" }
+                Image {
+                    anchors.fill: parent
+                    visible: card.art !== ""
+                    source: card.art
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 460
+                    asynchronous: true
+                }
+                Image {
+                    id: cardIcon
+                    anchors.centerIn: parent
+                    width: parent.height * 0.5
+                    height: width
+                    visible: source != "" && status !== Image.Error
+                    source: card.art === "" ? card.a?.icon ?? "" : ""
+                    sourceSize: Qt.size(128, 128)
+                    asynchronous: true
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: card.art === "" && !cardIcon.visible
+                    text: (card.a?.name ?? "?").charAt(0).toUpperCase()
+                    color: "white"
+                    font.family: Theme.font
+                    font.pixelSize: parent.height * 0.4
+                }
+            }
+            Item {
+                width: parent.width
+                height: 74 * home.s
+                Rectangle {
+                    x: 22 * home.s
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: tag.implicitWidth + 20 * home.s
+                    height: 30 * home.s
+                    radius: 5 * home.s
+                    color: "transparent"
+                    border.color: "#a6ffffff"
+                    border.width: Math.max(1, 1.5 * home.s)
+                    Text {
+                        id: tag
+                        anchors.centerIn: parent
+                        text: card.steam ? "Steam Game" : "App"
+                        color: "white"
+                        font.family: Theme.font
+                        font.pixelSize: 17 * home.s
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
+            Rectangle { width: parent.width; height: Math.max(1, home.s); color: "#26ffffff" }
+            Row {
+                width: parent.width
+                height: 96 * home.s
+                Repeater {
+                    model: [[card.steam ? "Last played" : "Status", Apps.running(card.a) ? (card.steam ? "Playing now" : "Open now")
+                                : card.steam ? home.played(card.a) : "Ready"],
+                            ["Source", card.steam ? "Steam" : "Desktop"]]
+                    Column {
+                        required property var modelData
+                        width: parent.width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        leftPadding: 22 * home.s
+                        spacing: 4 * home.s
+                        Text {
+                            text: modelData[0]
+                            color: "#a6ffffff"
+                            font.family: Theme.font
+                            font.pixelSize: 16 * home.s
+                        }
+                        Text {
+                            text: modelData[1]
+                            color: "white"
+                            font.family: Theme.font
+                            font.pixelSize: 22 * home.s
+                            font.weight: Font.DemiBold
+                        }
+                    }
                 }
             }
         }

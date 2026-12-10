@@ -24,6 +24,7 @@ PanelWindow {
     property bool naming: false
     property var nameFor: null
 
+    readonly property string userName: Quickshell.env("USER") || "Player"
     readonly property var libraryItem: ({ id: "glue:library", kind: "library", name: "Library", art: ({}) })
     // pins, folders and recents first, then the rest of the games; apps already in a folder stay inside it
     readonly property var base: {
@@ -170,8 +171,10 @@ PanelWindow {
                 mode = "row";
             break;
         case "info":
-            if (h)
-                isel = Math.max(0, Math.min(1, isel + h));
+            if (d === "down")
+                isel = Math.min(1, isel + 1);
+            else if (d === "up" && isel)
+                isel--;
             else if (d === "up")
                 mode = "row";
             break;
@@ -234,7 +237,7 @@ PanelWindow {
 
     visible: Session.homeShown
     anchors { left: true; right: true; top: true; bottom: true }
-    color: "#03287f"
+    color: "#2a3e9a"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "glue-home"
@@ -304,7 +307,9 @@ PanelWindow {
             readonly property real gap: 3 * root.k
             readonly property real fx: 118 * root.kx
             readonly property real rowY: (root.mode === "func" ? 378 : root.mode === "info" ? 16 : 86) * root.ky
-            readonly property real infoY: rowY + 142 * root.k + bar + 26 * root.ky
+            readonly property real infoY: rowY + 142 * root.k + bar + 8 * root.ky
+            // small tiles hang a little below the focused one's top edge
+            readonly property real drop: (big - small) * 0.3
 
             // top bar: clock and battery
             Row {
@@ -313,6 +318,36 @@ PanelWindow {
                 spacing: 14 * root.k
                 opacity: root.mode === "info" ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: root.dur } }
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6 * root.k
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 20 * root.k
+                        height: width
+                        radius: 3 * root.k
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: "#7fb2ff" }
+                            GradientStop { position: 1; color: "#2f63c9" }
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.userName[0].toUpperCase()
+                            color: "white"
+                            font.family: "Noto Sans"
+                            font.pixelSize: 11 * root.k
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        rightPadding: 8 * root.k
+                        text: root.userName
+                        color: "white"
+                        font.family: "Noto Sans"
+                        font.pixelSize: 12 * root.k
+                    }
+                }
                 Row {
                     visible: Sys.hasBattery
                     anchors.verticalCenter: parent.verticalCenter
@@ -332,6 +367,16 @@ PanelWindow {
                     font.family: "Noto Sans"
                     font.pixelSize: 16 * root.k
                 }
+            }
+
+            Rectangle {
+                x: 30 * root.kx
+                y: 61 * root.ky
+                width: ui.width - 60 * root.kx
+                height: Math.max(1, 0.6 * root.k)
+                color: "#4dffffff"
+                opacity: root.mode === "row" ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: root.dur } }
             }
 
             // function area: small icons in the top bar that drop down and grow when focused
@@ -419,7 +464,7 @@ PanelWindow {
                         x: root.mode === "func" ? 14 * root.kx + index * (page.small + page.gap)
                             : d < 0 ? page.fx + d * (page.small + page.gap) - page.gap * 1.5
                             : d === 0 ? page.fx : page.fx + page.big + page.gap * 2.5 + (d - 1) * (page.small + page.gap)
-                        y: page.rowY
+                        y: page.rowY + (focused ? 0 : page.drop)
                         width: size
                         height: size + (focused ? page.bar : 0)
                         visible: x + width > 0 && x < ui.width
@@ -438,7 +483,7 @@ PanelWindow {
                             y: cell.size
                             width: cell.size
                             height: cell.height - cell.size
-                            color: "#d0123a92"
+                            color: "#e60d1323"
                             clip: true
                             Text {
                                 anchors.centerIn: parent
@@ -451,11 +496,19 @@ PanelWindow {
                         }
                         Rectangle {
                             anchors.fill: parent
-                            anchors.margins: -1.5 * root.k
+                            anchors.margins: -3.5 * root.k
                             visible: cell.focused
                             color: "transparent"
-                            border.color: "#e8f4ff"
-                            border.width: Math.max(2, 1.4 * root.k)
+                            border.color: "#5574c6f3"
+                            border.width: 2.5 * root.k
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -1.2 * root.k
+                            visible: cell.focused
+                            color: "transparent"
+                            border.color: "#a8dcfb"
+                            border.width: Math.max(2, 1.3 * root.k)
                         }
                         TapHandler {
                             onTapped: {
@@ -472,109 +525,138 @@ PanelWindow {
 
             Text {
                 x: page.fx + page.big + 8 * root.k
-                y: page.rowY + page.big + page.bar - height + 4 * root.k
+                y: (page.rowY + page.drop + page.small + page.infoY) / 2 - height / 2
                 width: ui.width - x - 30 * root.kx
                 text: root.cur?.name ?? ""
                 elide: Text.ElideRight
                 color: "white"
                 font.family: "Noto Sans"
                 font.weight: Font.Light
-                font.pixelSize: 24 * root.k
+                font.pixelSize: 23 * root.k
                 opacity: root.mode === "func" ? 0 : 1
                 Behavior on y { NumberAnimation { duration: root.dur * 1.5; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: root.dur } }
             }
 
-            // info area: Start, Options and when it was last played
-            Rectangle {
+            // info area: Start and Options under the tile, the game's art and when it was played beside them
+            Item {
                 id: info
+                readonly property var it: root.cur
+                readonly property string art: !it ? "" : it.art?.hero ? "file://" + it.art.hero
+                    : it.art?.header ? "file://" + it.art.header : it.art?.portrait ? "file://" + it.art.portrait : ""
                 x: page.fx
                 y: page.infoY
-                width: Math.min(560 * root.k, ui.width - x - 30 * root.kx)
-                height: 100 * root.k
-                color: "#40001040"
-                visible: root.hasInfo(root.cur) && opacity > 0
-                opacity: root.mode === "row" ? 0.75 : root.mode === "info" ? 1 : 0
+                width: ui.width - x - 30 * root.kx
+                height: 392 * root.ky - y
+                visible: root.hasInfo(it) && opacity > 0
+                opacity: root.mode === "row" ? 0.9 : root.mode === "info" ? 1 : 0
                 Behavior on y { NumberAnimation { duration: root.dur * 1.5; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: root.dur } }
 
                 Rectangle {
-                    width: parent.width
-                    height: 24 * root.k
-                    color: "#55000a30"
-                    Text {
-                        x: 10 * root.k
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.cur?.kind === "steam" ? "Game" : "App"
-                        color: "white"
-                        font.family: "Noto Sans"
-                        font.pixelSize: 11 * root.k
-                    }
-                }
-                Row {
-                    x: 10 * root.k
-                    y: 36 * root.k
-                    spacing: 10 * root.k
-                    Repeater {
-                        model: [root.runningOf(root.cur) ? "Resume" : "Start", "Options"]
-                        Rectangle {
-                            id: btn
-                            required property string modelData
-                            required property int index
-                            readonly property bool focused: root.mode === "info" && root.isel === index
-                            width: (index ? 100 : 150) * root.k
-                            height: 50 * root.k
-                            color: index ? "#33ffffff" : "#2a7ae8"
-                            border.color: focused ? "#f0f6ff" : "transparent"
-                            border.width: Math.max(2, 1.4 * root.k)
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6 * root.k
-                                Glyph {
-                                    visible: btn.index === 0
-                                    width: 16 * root.k
-                                    height: width
-                                    name: "play"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
+                    width: 142 * root.k
+                    height: list.height + 6 * root.k
+                    color: "#d90f162a"
+                    Column {
+                        id: list
+                        y: 3 * root.k
+                        width: parent.width
+                        Repeater {
+                            model: [root.runningOf(info.it) ? "Resume" : "Start", "Options"]
+                            Rectangle {
+                                id: entry
+                                required property string modelData
+                                required property int index
+                                readonly property bool focused: root.mode === "info" && root.isel === index
+                                width: parent.width
+                                height: 22 * root.k
+                                color: focused ? "#3f6fc8" : "transparent"
+                                border.color: focused ? "#a8dcfb" : "transparent"
+                                border.width: Math.max(1, root.k)
                                 Text {
-                                    text: btn.modelData
+                                    x: 8 * root.k
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: entry.modelData
                                     color: "white"
                                     font.family: "Noto Sans"
-                                    font.pixelSize: (btn.index ? 13 : 16) * root.k
-                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: 11 * root.k
                                 }
-                            }
-                            TapHandler {
-                                onTapped: {
-                                    root.mode = "info";
-                                    root.isel = btn.index;
-                                    root.press("a");
+                                TapHandler {
+                                    onTapped: {
+                                        root.mode = "info";
+                                        root.isel = entry.index;
+                                        root.press("a");
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Column {
-                    x: 290 * root.k
-                    y: 40 * root.k
-                    width: parent.width - x - 10 * root.k
-                    spacing: 4 * root.k
-                    Text {
-                        width: parent.width
-                        text: root.lastPlayed(root.cur)
-                        elide: Text.ElideRight
-                        color: "white"
-                        font.family: "Noto Sans"
-                        font.pixelSize: 14 * root.k
+                Rectangle {
+                    x: 142 * root.k + page.gap * 2.5
+                    width: parent.width - x
+                    height: parent.height
+                    clip: true
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#1d5fd2" }
+                        GradientStop { position: 1; color: "#0c45b6" }
+                    }
+                    Image {
+                        anchors.fill: parent
+                        visible: info.art !== ""
+                        source: info.art
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize.width: Math.round(parent.width)
+                        asynchronous: true
+                    }
+                    Image {
+                        id: cardIcon
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: (parent.height - cap.height) / 2 - height / 2
+                        width: Math.min(parent.width, parent.height) * 0.4
+                        height: width
+                        visible: source != "" && status !== Image.Error
+                        source: info.art === "" ? info.it?.icon ?? "" : ""
+                        sourceSize: Qt.size(128, 128)
+                        asynchronous: true
                     }
                     Text {
-                        width: parent.width
-                        text: root.cur?.kind === "steam" ? "Steam" : root.cur?.appId ?? ""
-                        elide: Text.ElideRight
-                        color: "#b8d0ff"
+                        anchors.centerIn: cardIcon
+                        visible: info.art === "" && !cardIcon.visible
+                        text: (info.it?.name ?? "?").charAt(0).toUpperCase()
+                        color: "white"
                         font.family: "Noto Sans"
-                        font.pixelSize: 11 * root.k
+                        font.weight: Font.Light
+                        font.pixelSize: cardIcon.height * 0.8
+                    }
+                    Rectangle {
+                        id: cap
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 36 * root.k
+                        color: "#e604071a"
+                        Column {
+                            x: 8 * root.k
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 16 * root.k
+                            Text {
+                                width: parent.width
+                                text: root.lastPlayed(info.it)
+                                elide: Text.ElideRight
+                                color: "white"
+                                font.family: "Noto Sans"
+                                font.pixelSize: 12 * root.k
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                width: parent.width
+                                text: info.it?.kind === "steam" ? "Steam" : info.it?.appId ?? ""
+                                elide: Text.ElideRight
+                                color: "#b8c6dc"
+                                font.family: "Noto Sans"
+                                font.pixelSize: 10 * root.k
+                            }
+                        }
                     }
                 }
             }
@@ -607,9 +689,15 @@ PanelWindow {
                 : root.mode === "lib" ? (root.lfolder ? [["a", "Start"], ["b", "Back"], ["start", "Options"]]
                     : [["a", "Start"], ["b", "Back"], ["l1", ""], ["r1", "Games / Apps"], ["start", "Options"]])
                 : root.mode === "info" ? [["a", "Enter"], ["b", "Back"], ["start", "Options"]]
-                : [["a", root.cur?.kind === "library" || root.cur?.kind === "folder" ? "Open" : "Start"], ["start", "Options"]]
+                : [["a", root.cur?.kind === "library" || root.cur?.kind === "folder" ? "Open" : root.runningOf(root.cur) ? "Resume" : "Start"], ["start", "Options"]]
 
-            Rectangle { width: parent.width; height: Math.max(1, 0.6 * root.k); color: "#558fb8ff" }
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#d9030619" }
+                    GradientStop { position: 1; color: "#f2020308" }
+                }
+            }
             Row {
                 x: 40 * root.kx
                 y: 11 * root.ky - height / 2

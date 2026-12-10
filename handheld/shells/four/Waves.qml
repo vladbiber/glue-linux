@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Deep blue backdrop with slow light waves; moves only while running.
+// Light blue backdrop with slow light waves; moves only while running.
 Item {
     id: root
 
@@ -19,9 +19,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0; color: "#0d46b4" }
-            GradientStop { position: 0.45; color: "#0536a0" }
-            GradientStop { position: 1; color: "#03287f" }
+            GradientStop { position: 0; color: "#6893e5" }
+            GradientStop { position: 0.5; color: "#4869c0" }
+            GradientStop { position: 1; color: "#2a3e9a" }
         }
     }
     Rectangle {
