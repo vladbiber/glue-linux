@@ -105,7 +105,11 @@ hh_start() {
 	# HH_NESTED=1: a window on the current Wayland desktop instead of headless
 	be=headless rd=pixman out=HEADLESS-1 parent=
 	[ -n "${HH_NESTED:-}" ] && be=wayland rd=auto out=WL-1 parent=$WAYLAND_DISPLAY
-	{ cat "$HH/session/gluewc.conf"; [ -n "${HH_NESTED:-}" ] || echo "animations = false"; echo "output = $out mode=$size"; } > "$W/gluewc.conf"
+	{ cat "$HH/session/gluewc.conf"; echo "output = $out mode=$size"
+	  if [ -n "${HH_NESTED:-}" ]; then
+		# the outer desktop keeps Super: the Home key stands in for the pad's Home button
+		echo "bind_insert = Home = spawn:echo k 316 1 > $W/pad; sleep 0.05; echo k 316 0 > $W/pad"
+	  else echo "animations = false"; fi; } > "$W/gluewc.conf"
 	before=$(ls "$XDG_RUNTIME_DIR" | grep '^wayland-[0-9]*$' | sort)
 	env HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_STATE_HOME="$W/state" GLUEWC_CONFIG="$W/gluewc.conf" \
 		WLR_BACKENDS=$be WLR_RENDERER=$rd WLR_LIBINPUT_NO_DEVICES=1 WAYLAND_DISPLAY=$parent DISPLAY= \

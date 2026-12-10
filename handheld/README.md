@@ -157,8 +157,8 @@ glue-pad while Steam runs in the background.
 ## Bench
 
 To look at a desktop on a running Wayland desktop, in a window, with the
-bench's games and apps (arrows, Enter and Escape move around; close the window
-to quit):
+bench's games and apps (arrows, Enter and Escape move around, the Home key is the
+pad's Home button; close the window to quit):
 
 ```sh
 tests/preview.sh home      # or five, four, wave
