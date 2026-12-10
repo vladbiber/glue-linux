@@ -10,7 +10,7 @@ shells/     the desktops (Quickshell configs): home, five, four, wave; demo is t
 session/    gluewc config and the login screen's session entries
 bin/        on PATH: session scripts, glue-handheld-steam (the Steam library as JSON)
 libexec/    /usr/lib/glue-handheld/bin: steamos-session-select, hhd-run
-tests/      headless bench (harness.sh) and tests
+tests/      headless bench (harness.sh), tests, preview.sh
 ```
 
 The desktops run on gluewc with `handheld = true`: every app opens on a
@@ -155,6 +155,14 @@ hardware. On the Deck, Steam opening hidraw can take the gamepad away from
 glue-pad while Steam runs in the background.
 
 ## Bench
+
+To look at a desktop on a running Wayland desktop, in a window, with the
+bench's games and apps (arrows, Enter and Escape move around; close the window
+to quit):
+
+```sh
+tests/preview.sh home      # or five, four, wave
+```
 
 Source it from sh or bash; under zsh `hh_stop` kills nothing.
 

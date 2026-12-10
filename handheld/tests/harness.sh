@@ -102,10 +102,13 @@ hh_start() {
 	hh_fakesteam "$W/home" || return 1
 	hh_fakeapps "$W"
 	hh_stubs "$W"
-	{ cat "$HH/session/gluewc.conf"; echo "animations = false"; echo "output = HEADLESS-1 mode=$size"; } > "$W/gluewc.conf"
+	# HH_NESTED=1: a window on the current Wayland desktop instead of headless
+	be=headless rd=pixman out=HEADLESS-1 parent=
+	[ -n "${HH_NESTED:-}" ] && be=wayland rd=auto out=WL-1 parent=$WAYLAND_DISPLAY
+	{ cat "$HH/session/gluewc.conf"; [ -n "${HH_NESTED:-}" ] || echo "animations = false"; echo "output = $out mode=$size"; } > "$W/gluewc.conf"
 	before=$(ls "$XDG_RUNTIME_DIR" | grep '^wayland-[0-9]*$' | sort)
 	env HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_STATE_HOME="$W/state" GLUEWC_CONFIG="$W/gluewc.conf" \
-		WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WAYLAND_DISPLAY= DISPLAY= \
+		WLR_BACKENDS=$be WLR_RENDERER=$rd WLR_LIBINPUT_NO_DEVICES=1 WAYLAND_DISPLAY=$parent DISPLAY= \
 		"$HH_GLUEWC" -d >"$W/gluewc.log" 2>&1 &
 	HH_GW=$!
 	HH_PIDS="$HH_GW"
