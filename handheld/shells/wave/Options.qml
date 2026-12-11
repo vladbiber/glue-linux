@@ -1,4 +1,5 @@
 import QtQuick
+import GlueHandheld
 
 // The options panel (Y), sliding in from the right edge.
 // mode: options and folders pick a row, info lists {t, v}, name edits `field`.
@@ -44,7 +45,8 @@ Item {
             visible: p.mode === "options" || p.mode === "folders"
             x: 30 * p.u
             width: parent.width - 60 * p.u
-            y: Math.max(90 * p.u, p.midY - height / 2)
+            // a long folder list slides up so the picked row stays above the hints
+            y: Math.min(Math.max(90 * p.u, p.midY - height / 2), p.height - 140 * p.u - (p.sel + 1) * 64 * p.u)
             Repeater {
                 model: list.visible ? p.rows : []
                 Item {
@@ -140,7 +142,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: p.typing ? "Type the name, then Enter on the keyboard." : "Press A to open the keyboard."
+                text: p.typing ? "Type the name, then Enter on the keyboard." : "Press " + Pad.label("A") + " to open the keyboard."
                 color: "#c0ffffff"
                 wrapMode: Text.Wrap
                 font.family: "Noto Sans"

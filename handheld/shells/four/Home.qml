@@ -32,12 +32,12 @@ PanelWindow {
         const fill = (Apps.games.length ? Apps.games : Apps.starter.length ? Apps.starter : Apps.desktop).filter(a => !seen.has(a.id));
         return Apps.homeRow.concat(fill).slice(0, 24);
     }
-    // open apps first, most recent first; windows without a launcher entry still get a tile
+    // open apps first, most recent first, then the ten last used; windows without a launcher entry still get a tile
     readonly property var openItems: Windows.recent.concat(Windows.list.filter(t => Windows.recent.indexOf(t) < 0)).map((t, i) =>
         Apps.all.find(a => (a.appId || "").toLowerCase() === (t.appId || "").toLowerCase())
         ?? { id: "win:" + i + ":" + t.appId, kind: "window", name: t.title || t.appId, appId: t.appId, toplevel: t, art: ({}),
              icon: Quickshell.iconPath(t.appId || "", true) })
-    readonly property var items: dedupe(openItems.concat(base)).concat([libraryItem])
+    readonly property var items: dedupe(openItems.concat(Apps.top, base)).concat([libraryItem])
     readonly property int sel: Math.max(0, items.findIndex(i => i.id === selId))
     readonly property var cur: items[sel] ?? null
 
@@ -83,6 +83,7 @@ PanelWindow {
         lfolder = folder;
         library.setTab(Apps.games.length ? 0 : 1);
         library.current = 0;
+        library.side = !folder && !library.items.length;
         mode = "lib";
     }
     function lastPlayed(it) {
@@ -223,9 +224,11 @@ PanelWindow {
                 mode = "row";
             break;
         case "lib":
-            if (b === "a")
+            if (b === "a" && library.side)
+                library.nav("right");
+            else if (b === "a")
                 activate(library.item);
-            else if (b === "start")
+            else if (b === "start" && !library.side)
                 openOptions(library.item);
             else if (b === "b")
                 mode = "row";
@@ -687,6 +690,7 @@ PanelWindow {
             readonly property var list: root.naming ? [["a", "Keyboard"], ["start", "Done"], ["b", "Cancel"]]
                 : root.menu.length ? [["a", "Enter"], ["b", "Back"]]
                 : root.mode === "lib" ? (root.lfolder ? [["a", "Start"], ["b", "Back"], ["start", "Options"]]
+                    : library.side ? [["a", "Open"], ["b", "Back"], ["l1", ""], ["r1", "Games / Apps"]]
                     : [["a", "Start"], ["b", "Back"], ["l1", ""], ["r1", "Games / Apps"], ["start", "Options"]])
                 : root.mode === "info" ? [["a", "Enter"], ["b", "Back"], ["start", "Options"]]
                 : [["a", root.cur?.kind === "library" || root.cur?.kind === "folder" ? "Open" : root.runningOf(root.cur) ? "Resume" : "Start"], ["start", "Options"]]
@@ -710,24 +714,27 @@ PanelWindow {
                         spacing: 5 * root.k
                         Rectangle {
                             readonly property bool round: hint.modelData[0].length === 1
+                            // PlayStation pads: the symbols in the circles, OPTIONS spelled out
+                            readonly property bool glyph: hint.modelData[0] === "start" && !Pad.ps
                             anchors.verticalCenter: parent.verticalCenter
-                            width: round ? height : 26 * root.k
+                            width: round ? height : glyph ? 26 * root.k : Math.max(26 * root.k, key.implicitWidth + 8 * root.k)
                             height: 17 * root.k
                             radius: round ? height / 2 : 4 * root.k
                             color: "transparent"
                             border.color: "white"
                             border.width: Math.max(1, root.k * 0.8)
                             Text {
+                                id: key
                                 anchors.centerIn: parent
-                                visible: hint.modelData[0] !== "start"
-                                text: hint.modelData[0].toUpperCase()
+                                visible: !parent.glyph
+                                text: Pad.label(hint.modelData[0]).toUpperCase()
                                 color: "white"
                                 font.family: "Noto Sans"
                                 font.pixelSize: 9.5 * root.k
                             }
                             Glyph {
                                 anchors.centerIn: parent
-                                visible: hint.modelData[0] === "start"
+                                visible: parent.glyph
                                 width: 13 * root.k
                                 height: width
                                 name: "menu"

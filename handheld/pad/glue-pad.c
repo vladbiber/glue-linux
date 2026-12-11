@@ -62,6 +62,8 @@ static struct { unsigned mask; char *cmd; } binds[MAXBIND];
 static int nbind;
 static char cfgdir[512], cfgpath[512];
 static int grab, mouse, rec, ufd = -1, testmode;
+/* -m: a desktop driven as a mouse, where Home is the Super key */
+static int desk;
 static float accx, accy, accs;
 /* mouse mode: A/R2 click, X/L2 right click, B escape, start enter, select tab */
 static const int umap[NBTN] = { [A] = BTN_LEFT, [R2] = BTN_LEFT, [X] = BTN_RIGHT, [L2] = BTN_RIGHT,
@@ -164,7 +166,7 @@ static void
 hometap(void)
 {
 	hstate = H_IDLE;
-	if (mouse) {
+	if (mouse && desk) {
 		ukey(KEY_LEFTMETA, 1);
 		ukey(KEY_LEFTMETA, 0);
 	} else {
@@ -680,8 +682,10 @@ main(int argc, char **argv)
 		wdev = inotify_add_watch(ino, "/dev/input", IN_CREATE | IN_ATTRIB);
 		scan();
 	}
-	if (startmouse)
+	if (startmouse) {
+		desk = 1;
 		setmouse(1);
+	}
 	out("ready");
 
 	for (;;) {

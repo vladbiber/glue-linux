@@ -33,6 +33,23 @@ Singleton {
     }
     PwObjectTracker { objects: [root.sink] }
 
+    // a PlayStation pad on a USB cable is a sound card with a headphone jack: play there while
+    // it is plugged in, and go back after (over Bluetooth Linux has no audio for it)
+    readonly property var padSink: Pipewire.nodes.values.find(n => n.isSink && !n.isStream && n.audio && isPadSink(n)) ?? null
+    property var _before: null
+    function isPadSink(n) {
+        return /wireless controller|dualsense|dualshock/i.test((n.description || "") + " " + (n.name || ""));
+    }
+    onPadSinkChanged: {
+        if (padSink) {
+            _before = sink !== padSink ? sink : null;
+            Pipewire.preferredDefaultAudioSink = padSink;
+        } else if (_before) {
+            Pipewire.preferredDefaultAudioSink = _before;
+            _before = null;
+        }
+    }
+
     property real brightness: -1    // 0..1, -1 without a backlight
     function setBrightness(v) {
         brightness = Math.max(0.05, Math.min(1, v));

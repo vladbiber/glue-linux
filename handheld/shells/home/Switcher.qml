@@ -88,7 +88,7 @@ PanelWindow {
             Hint { u: sw.u; key: "lr"; text: "Switch"; onTapped: Windows.cycle(1) }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Release Home to open"
+                text: "Release " + Pad.label("Home") + " to open"
                 color: Theme.subtext
                 font.family: Theme.font
                 font.pixelSize: 15 * sw.u

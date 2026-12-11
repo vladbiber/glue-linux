@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import GlueHandheld
@@ -15,6 +16,7 @@ PanelWindow {
     property int tab: 0             // 0 Games, 1 Media
     property int sel: 0
     property string zone: "row"     // top row detail library
+    property bool lib: false        // the Library is open; zone is "library", or "top" on its icons
     property int topSel: 0          // Games Media search settings user
     property int detailSel: 0       // Play, options
     property string folderName: ""  // the Library shows this folder when set
@@ -28,8 +30,8 @@ PanelWindow {
     property string menuAt: ""      // where the open menu hangs: detail top library
 
     readonly property var libraryTile: ({ id: "five:library", kind: "library", name: "Library", art: ({}) })
-    readonly property var appsByUse: uniq(Apps.recents.concat(Apps.all).filter(a => a.kind === "app"))
-    readonly property var items: (tab ? appsByUse : uniq(Apps.homeRow.concat(Apps.games))).slice(0, 24).concat([libraryTile])
+    readonly property var appsByUse: uniq(Apps.top.concat(Apps.all).filter(a => a.kind === "app"))
+    readonly property var items: (tab ? appsByUse : uniq(Apps.top.concat(Apps.pinned, Apps.folders, Apps.games))).slice(0, 24).concat([libraryTile])
     readonly property var cur: items[Math.min(sel, items.length - 1)] ?? null
     readonly property var folderObj: Apps.folders.find(f => f.name === folderName) ?? null
     readonly property string query: search.text.trim().toLowerCase()
@@ -72,7 +74,12 @@ PanelWindow {
         if (visible)
             heroApp = cur;
         else
-            zone = "row", folderName = "";
+            zone = "row", folderName = "", lib = false;
+    }
+    onLibItemsChanged: {
+        libSel = clamp(libSel, 0, libItems.length - 1);
+        if (!libItems.length)
+            searchFocus = true;
     }
     // no decode while the pad scrolls past tiles
     Timer {
@@ -94,6 +101,7 @@ PanelWindow {
 
     function setTab(t) {
         zone = "row";
+        lib = false;
         if (t === tab)
             return;
         tab = t;
@@ -114,12 +122,14 @@ PanelWindow {
         folderName = folder;
         search.text = "";
         libSel = 0;
-        searchFocus = false;
+        searchFocus = !libItems.length;
         zone = "library";
+        lib = true;
     }
     function startSearch() {
-        if (zone !== "library")
+        if (!lib)
             openLibrary("");
+        zone = "library";
         searchFocus = true;
         searching = true;
         search.forceActiveFocus();
@@ -192,9 +202,9 @@ PanelWindow {
             return menu.move(v);
         if (zone === "top") {
             if (h)
-                topSel = clamp(topSel + h, 0, 4);
+                topSel = clamp(topSel + h, lib ? 2 : 0, 4);
             else if (v > 0)
-                zone = "row";
+                zone = lib ? "library" : "row";
         } else if (zone === "row") {
             if (h)
                 sel = clamp(sel + h, 0, items.length - 1);
@@ -212,6 +222,8 @@ PanelWindow {
             if (searchFocus) {
                 if (v > 0 && libItems.length)
                     searchFocus = false;
+                else if (v < 0)
+                    topSel = 2, zone = "top";
             } else if (h) {
                 libSel = clamp(libSel + h, 0, libItems.length - 1);
             } else if (v < 0 && libSel < cols) {
@@ -239,7 +251,7 @@ PanelWindow {
             showOptions();
         else if (b === "y")
             startSearch();
-        else if ((b === "l1" || b === "r1") && zone !== "library")
+        else if ((b === "l1" || b === "r1") && !lib)
             setTab(b === "l1" ? 0 : 1);
     }
     function activate() {
@@ -265,11 +277,11 @@ PanelWindow {
             if (search.text)
                 search.text = "";
             else
-                zone = "row", folderName = "";
+                zone = "row", folderName = "", lib = false;
         } else if (zone === "row") {
             sel = 0;
         } else {
-            zone = "row";
+            zone = lib ? "library" : "row";
         }
     }
 
@@ -318,7 +330,7 @@ PanelWindow {
     }
     Rectangle {
         anchors.fill: parent
-        visible: home.zone === "library"
+        visible: home.lib
         color: "#f2070a16"
     }
 
@@ -327,7 +339,7 @@ PanelWindow {
         x: 60 * home.s
         y: 53 * home.s - height / 2
         spacing: 40 * home.s
-        visible: home.zone !== "library"
+        visible: !home.lib
         Repeater {
             model: ["Games", "Media"]
             TopItem {
@@ -416,7 +428,7 @@ PanelWindow {
         y: 100 * home.s
         width: home.width - x
         height: big
-        visible: home.zone !== "library"
+        visible: !home.lib
 
         Repeater {
             model: home.items
@@ -471,7 +483,7 @@ PanelWindow {
     // the focused item: logo or name, Play and options
     Item {
         id: detail
-        visible: home.zone !== "library"
+        visible: !home.lib
         x: 140 * home.s
         width: home.width * 0.5
         height: home.height
@@ -543,7 +555,7 @@ PanelWindow {
         readonly property var a: home.cur
         readonly property string art: a?.art?.header ? "file://" + a.art.header : a?.art?.portrait ? "file://" + a.art.portrait : ""
         readonly property bool steam: a?.kind === "steam"
-        visible: home.zone !== "library" && !!a && (a.kind === "steam" || a.kind === "app")
+        visible: !home.lib && !!a && (a.kind === "steam" || a.kind === "app")
         anchors.right: parent.right
         anchors.rightMargin: 142 * home.s
         y: home.bottom + 774 * home.s - height
@@ -646,7 +658,7 @@ PanelWindow {
     Item {
         id: library
         anchors.fill: parent
-        visible: home.zone === "library"
+        visible: home.lib
 
         Text {
             id: libTitle
@@ -674,21 +686,22 @@ PanelWindow {
             width: 520 * home.s
             height: 52 * home.s
             radius: height / 2
-            color: home.searchFocus ? "#ffffff" : "#26ffffff"
+            readonly property bool lit: home.searchFocus && home.zone === "library"
+            color: searchBox.lit ? "#ffffff" : "#26ffffff"
             Glyph {
                 x: 18 * home.s
                 anchors.verticalCenter: parent.verticalCenter
                 width: 24 * home.s
                 height: width
                 name: "search"
-                color: home.searchFocus ? "#0b0d17" : "#b3ffffff"
+                color: searchBox.lit ? "#0b0d17" : "#b3ffffff"
             }
             TextInput {
                 id: search
                 x: 56 * home.s
                 width: parent.width - 76 * home.s
                 anchors.verticalCenter: parent.verticalCenter
-                color: home.searchFocus ? "#0b0d17" : "white"
+                color: searchBox.lit ? "#0b0d17" : "white"
                 font.family: Theme.font
                 font.pixelSize: 22 * home.s
                 clip: true
@@ -697,7 +710,7 @@ PanelWindow {
                 Text {
                     visible: !search.text
                     text: "Search games and apps"
-                    color: home.searchFocus ? "#800b0d17" : "#80ffffff"
+                    color: searchBox.lit ? "#800b0d17" : "#80ffffff"
                     font: search.font
                 }
             }
@@ -772,6 +785,19 @@ PanelWindow {
             Hint { s: home.s; button: "X"; label: "Options" }
             Hint { s: home.s; button: "Y"; label: "Search" }
             Hint { s: home.s; button: "B"; label: "Back" }
+        }
+    }
+
+    // for the bench: qs ipc call five state
+    IpcHandler {
+        target: "five"
+        function state(): string {
+            const it = grid.currentItem;
+            return JSON.stringify({ zone: home.zone, lib: home.lib, tab: home.tab, sel: home.sel, item: home.cur?.name ?? "",
+                items: home.items.map(a => a.name), topSel: home.topSel, libSel: home.libSel, libCount: home.libItems.length,
+                libItem: home.libCur?.name ?? "", searchFocus: home.searchFocus, menu: menu.items.map(m => m.label),
+                shown: !!it && it.y >= grid.contentY - 1 && it.y + it.height <= grid.contentY + grid.height + 1,
+                front: Session.front, ps: Pad.ps, hint: Pad.label("A") });
         }
     }
 

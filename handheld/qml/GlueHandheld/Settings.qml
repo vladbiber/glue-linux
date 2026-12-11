@@ -30,6 +30,7 @@ Singleton {
             property var recents: []             // app ids, newest first
             property var used: ({})              // app id: last launch, ms
             property string buttons: "auto"      // auto playstation xbox
+            property bool appMouse: true         // the stick drives the pointer in apps that are not games
             property string accent: ""
             property var desktop: ({})           // per-desktop extras, keyed by shell name
         }

@@ -28,7 +28,10 @@ Singleton {
     function lastUsed(a) {
         const r = Settings.data.recents.indexOf(a.id);
         // recents from before launch times were kept still count, behind every timed one
-        return Math.max((Settings.data.used || {})[a.id] || (r >= 0 ? 100 - r : 0), (a.lastPlayed || 0) * 1000);
+        const u = (Settings.data.used || {})[a.id] || 0;
+        const t = Math.max(u > 0 ? u : (r >= 0 ? 100 - r : 0), (a.lastPlayed || 0) * 1000);
+        // a negative time is when it was removed from recents: only later use brings it back
+        return t > -u ? t : 0;
     }
     readonly property var pinned: ids(Settings.data.pins)
     readonly property var folders: (Settings.data.folders || []).map(f => ({ id: "folder:" + f.name, kind: "folder", name: f.name, apps: ids(f.apps) }))
@@ -85,6 +88,7 @@ Singleton {
     }
     function forget(id) {
         Settings.data.recents = Settings.data.recents.filter(x => x !== id);
+        Settings.data.used = Object.assign({}, Settings.data.used, { [id]: -Date.now() });
     }
 
     function _folders(edit) {

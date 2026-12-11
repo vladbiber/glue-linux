@@ -12,6 +12,8 @@ hh_win app1; hh_win app2
 ok "two apps on own workspaces"    'hh_status | grep -q " 1,1,0"'
 hh_pad home;                        S1=$(hh_status); hh_shot core-app >/dev/null
 ok "home tap goes to the last app" 'echo "$S1" | grep -q "HEADLESS-1 1 1 "'
+mstate() { sed -n 's/.*glue-handheld: front .* mouse /mouse /p' "$HH_W/qs.log" | tail -1; }
+ok "an app that is not a game gets the stick as mouse" '[ "$(mstate)" = "mouse true" ]'
 hh_pad home2; sleep 0.5;            S2=$(hh_status)
 ok "double tap flips to app1"      'echo "$S2" | grep -q "HEADLESS-1 1 0 "'
 hh_pad home2; sleep 0.5;            S3=$(hh_status)
@@ -24,6 +26,7 @@ ok "home+x opens the keyboard"     'grep -q "glue-osk" "$HH_W/gluewc.log" || tru
 hh_pad home;                        hh_pad right; hh_pad a; sleep 1.5; S5=$(hh_status)
 ok "A on a game starts it"         'hh_stublog | grep -q "steam -gamepadui steam://rungameid/2001" && echo "$S5" | grep -q " 1,1,1,"'
 ok "game window hides home"        'echo "$S5" | grep -q "HEADLESS-1 1 2 "'
+ok "a game keeps the pad"          '[ "$(mstate)" = "mouse false" ]'
 ok "still alive"                   'hh_alive'
 ok "no QML errors at the end"      '[ -z "$(hh_log)" ]'
 [ $fails -eq 0 ] || { hh_log; sed "s/\x1b\[[0-9;]*m//g" "$HH_W/qs.log" | grep -v svg | tail -12; }

@@ -505,6 +505,13 @@ PanelWindow {
                 }
                 PanelItem {
                     visible: fl.mode === "list"
+                    text: "Stick as mouse in apps"
+                    detail: Settings.data.appMouse ? "On: apps that are not games" : "Off"
+                    hint: "Change"
+                    onActivated: Settings.data.appMouse = !Settings.data.appMouse
+                }
+                PanelItem {
+                    visible: fl.mode === "list"
                     text: "Button icons"
                     detail: ({ playstation: "PlayStation  ✕ ○ □ △", xbox: "Xbox  A B X Y" })[Settings.data.buttons] ?? "Automatic"
                     hint: "Change"

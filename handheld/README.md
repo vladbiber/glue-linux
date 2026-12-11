@@ -43,6 +43,9 @@ reach the screen under it. Ask for the keyboard (`WlrKeyboardFocus.OnDemand`)
 only while `Session.front` is yours: gluewc gives it to the oldest layer that wants it.
 
 `front` is `keyboard` > `quickmenu` > `settings` > `switcher` > `home` > `""` (the app).
+`appMouse`: an app in front that is not a game (Steam, Game category, gamescope,
+RetroArch, Sober, cs2) gets mouse mode, unless Settings turns it off. Home stays
+Home in mouse mode; only `glue-pad -m` (a desktop) sends Super.
 
 | member | |
 |---|---|

@@ -42,8 +42,10 @@ PanelWindow {
     ]
     readonly property var pinnedList: fill(Apps.pinned.map(appEntry).concat(Apps.folders.map(f => ({
         title: f.name, sub: f.apps.length + (f.apps.length === 1 ? " item" : " items"), glyph: "folder", folder: f.name }))))
-    readonly property var gameList: fill(Apps.games.map(appEntry))
-    readonly property var appsList: fill(Apps.desktop.map(appEntry))
+    // the ten last used (apps too) lead the column the shell opens on, then the other games
+    readonly property var gameList: fill(Apps.top.map(a => Object.assign(appEntry(a), { sub: Apps.running(a) ? "Running" : recentSub(a) }))
+        .concat(Apps.games.filter(g => Apps.top.indexOf(g) < 0).map(appEntry)))
+    readonly property var appsList: fill(Apps.desktop.slice().sort((a, b) => a.name.localeCompare(b.name)).map(appEntry))
     readonly property var runningList: fill(Windows.list.map(t => {
         const a = Apps.all.find(a => a.appId.toLowerCase() === (t.appId || "").toLowerCase());
         const e = a ? appEntry(a) : { glyph: "windows" };
@@ -59,6 +61,10 @@ PanelWindow {
         const last = a.lastPlayed ? "Last played " + Qt.formatDate(new Date(a.lastPlayed * 1000), "d/M/yyyy") : "";
         return { title: a.name, sub: Apps.running(a) ? "Running" : last, icon: art ? "file://" + art : a.icon, wide: !!art, glyph: "grid", app: a };
     }
+    function recentSub(a) {
+        const t = Apps.lastUsed(a);
+        return "Recent" + (t > 1e12 ? ", " + Qt.formatDate(new Date(t), "d/M/yyyy") : "");
+    }
     function fill(list) {
         return list.length ? list : [{ title: "There are no items.", empty: true }];
     }
@@ -68,11 +74,13 @@ PanelWindow {
         s[cat] = Math.max(0, Math.min(lists[cat].length - 1, i));
         sels = s;
     }
+    // from the shown item: a list that shrank under the selection must not eat a press
     function move(d) {
+        const n = (folder ? folderList : lists[cat]).length - 1;
         if (folder)
-            fsel = Math.max(0, Math.min(folderList.length - 1, fsel + d));
+            fsel = Math.max(0, Math.min(n, Math.min(fsel, n) + d));
         else
-            setSel(sels[cat] + d);
+            setSel(Math.min(sels[cat], n) + d);
     }
     function setCat(i) {
         cat = Math.max(0, Math.min(cats.length - 1, i));
@@ -93,6 +101,9 @@ PanelWindow {
             Session.switchTo(e.win);
         } else if (e.app) {
             Apps.launch(e.app);
+            // it now leads the Game column
+            if (cat === 3 && !folder)
+                setSel(0);
         }
     }
     function closeWindow(e) {
@@ -241,6 +252,8 @@ PanelWindow {
             } else if (b === "l1" || b === "r1") {
                 if (!home.folder)
                     home.setCat(home.cat + (b === "l1" ? -1 : 1));
+            } else if (b === "l2" || b === "r2") {
+                home.move(b === "l2" ? -10 : 10);
             }
         }
     }
@@ -414,6 +427,7 @@ PanelWindow {
     }
 
     Row {
+        id: hints
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 60 * home.u
@@ -506,7 +520,8 @@ PanelWindow {
                 items: (home.folder ? home.folderList : home.lists[home.cat]).map(e => e.title),
                 folder: home.folder, panel: options.open ? options.mode : "", rows: options.open ? options.rows.map(r => r.t) : [],
                 confirm: home.confirm, front: Session.front, settings: Session.settings, switcher: Session.switcher,
-                windows: Windows.count, active: Windows.active?.appId ?? "", shader: wave.shader });
+                windows: Windows.count, active: Windows.active?.appId ?? "", shader: wave.shader,
+                ps: Pad.ps, hints: Array.from(hints.children).filter(h => h.visible).map(h => h.shown + " " + h.label) });
         }
     }
 }

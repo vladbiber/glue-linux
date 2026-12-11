@@ -1,7 +1,7 @@
 import QtQuick
 import GlueHandheld
 
-// A button hint: the letter in a ring, then what it does.
+// A button hint: the letter (or PlayStation symbol) in a ring, then what it does.
 Row {
     id: root
     property string button
@@ -19,7 +19,7 @@ Row {
         Text {
             id: letter
             anchors.centerIn: parent
-            text: root.button
+            text: Pad.label(root.button)
             color: "white"
             font.family: Theme.font
             font.pixelSize: 14 * root.s

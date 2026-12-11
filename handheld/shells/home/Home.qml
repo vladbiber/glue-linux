@@ -13,9 +13,12 @@ PanelWindow {
     readonly property real baseW: 146 * u
     readonly property real focusW: 182 * u
 
-    property string zone: "row"         // row top dock
+    property string zone: "row"         // row top recent dock
     property int topIdx: 1
     property int dockIdx: 0
+    property int recentIdx: 0
+    readonly property int recentSel: Math.max(0, Math.min(recentIdx, Apps.top.length - 1))
+    readonly property var recentApp: Apps.top[recentSel] ?? null
     readonly property int dockSel: Math.max(0, Math.min(dockIdx, Windows.count - 1))
     readonly property var dockWin: Windows.list[dockSel] ?? null
 
@@ -77,6 +80,7 @@ PanelWindow {
             if (prompt.open)
                 prompt.close();
             home.zone = "row";
+            home.recentIdx = 0;
             home.sync();
         }
     }
@@ -84,6 +88,13 @@ PanelWindow {
         target: Windows
         function onCountChanged() {
             if (!Windows.count && home.zone === "dock")
+                home.zone = "row";
+        }
+    }
+    Connections {
+        target: Apps
+        function onTopChanged() {
+            if (!Apps.top.length && home.zone === "recent")
                 home.zone = "row";
         }
     }
@@ -192,6 +203,15 @@ PanelWindow {
                 step(d === "left" ? -1 : 1);
             else if (d === "up")
                 zone = "top";
+            else if (d === "down" && Apps.top.length)
+                zone = "recent";
+            else if (d === "down" && Windows.count)
+                zone = "dock";
+        } else if (zone === "recent") {
+            if (d === "left" || d === "right")
+                recentIdx = Math.max(0, Math.min(Apps.top.length - 1, recentSel + (d === "left" ? -1 : 1)));
+            else if (d === "up")
+                zone = "row";
             else if (d === "down" && Windows.count)
                 zone = "dock";
         } else if (zone === "top") {
@@ -203,7 +223,7 @@ PanelWindow {
             if (d === "left" || d === "right")
                 dockIdx = Math.max(0, Math.min(Windows.count - 1, dockSel + (d === "left" ? -1 : 1)));
             else if (d === "up")
-                zone = "row";
+                zone = Apps.top.length ? "recent" : "row";
         }
     }
     function press(b) {
@@ -222,6 +242,13 @@ PanelWindow {
                 options(cur);
             else if (b === "y")
                 activate(library);
+        } else if (zone === "recent") {
+            if (b === "a")
+                activate(recentApp);
+            else if (b === "start")
+                options(recentApp);
+            else if (b === "b")
+                zone = "row";
         } else if (zone === "top") {
             if (b === "a")
                 topButtons[topIdx].run();
@@ -247,9 +274,10 @@ PanelWindow {
     readonly property var hints: prompt.open ? [["a", "Done"], ["b", "Cancel"], ["y", "Keyboard"]]
         : menu.open ? [["a", "Select"], ["b", "Back"]]
         : folder.open ? [["a", "Open"], ["start", "Options"], ["b", "Back"]]
-        : browser.open ? [["a", "Open"], ["start", "Options"], ["lr", "Tabs"], ["b", "Back"]]
+        : browser.open ? (browser.atTabs ? [["a", "Select"], ["lr", "Tabs"], ["b", "Back"]] : [["a", "Open"], ["start", "Options"], ["lr", "Tabs"], ["b", "Back"]])
         : zone === "top" ? [["a", "Select"], ["b", "Back"]]
         : zone === "dock" ? [["a", "Switch"], ["x", "Close"], ["b", "Back"]]
+        : zone === "recent" ? [["a", Apps.running(recentApp) ? "Resume" : recentApp?.kind === "steam" ? "Play" : "Open"], ["start", "Options"], ["b", "Back"]]
         : cur?.kind === "library" ? [["a", "Open"]]
         : [["a", playLabel], ["start", "Options"], ["y", "Library"]]
     readonly property string playLabel: !cur ? "" : starting === cur.id ? "Starting…" : curWin ? "Resume"
@@ -624,7 +652,7 @@ PanelWindow {
                         color: Theme.accentText
                         Text {
                             anchors.centerIn: parent
-                            text: "A"
+                            text: Pad.label("A")
                             color: Theme.accent
                             font.family: Theme.font
                             font.pixelSize: 13 * home.u
@@ -641,6 +669,52 @@ PanelWindow {
                     }
                 }
                 TapHandler { onTapped: home.activate(home.cur) }
+            }
+        }
+
+        // the ten last used, newest first
+        Column {
+            x: home.side
+            anchors { bottom: dock.top; bottomMargin: 18 * home.u }
+            visible: Apps.top.length > 0
+            spacing: 10 * home.u
+            Text {
+                text: home.zone === "recent" && home.recentApp ? "Recent  ·  " + home.recentApp.name : "Recent"
+                color: home.zone === "recent" ? Theme.text : Theme.subtext
+                font.family: Theme.font
+                font.pixelSize: 15 * home.u
+                font.weight: Font.Medium
+            }
+            Row {
+                spacing: 12 * home.u
+                Repeater {
+                    model: Apps.top
+                    Tile {
+                        id: rt
+                        required property var modelData
+                        required property int index
+                        width: 64 * home.u
+                        height: width
+                        app: modelData
+                        label: false
+                        focused: home.zone === "recent" && home.recentSel === index && !menu.open
+                        running: !!Apps.running(modelData)
+                        scale: focused ? 1.1 : 1
+                        Behavior on scale { NumberAnimation { duration: Theme.duration; easing.type: Easing.OutCubic } }
+                        TapHandler {
+                            onTapped: {
+                                home.zone = "recent";
+                                home.recentIdx = rt.index;
+                                home.activate(rt.modelData);
+                            }
+                            onLongPressed: {
+                                home.zone = "recent";
+                                home.recentIdx = rt.index;
+                                home.options(rt.modelData);
+                            }
+                        }
+                    }
+                }
             }
         }
 

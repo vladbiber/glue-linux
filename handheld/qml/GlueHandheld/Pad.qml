@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
 // The controller, read by glue-pad. Shells listen to these signals; the
 // keyboard is mapped onto the same signals through key().
@@ -42,6 +43,9 @@ Singleton {
         const sp = line.indexOf(" ");
         const cmd = sp < 0 ? line : line.slice(0, sp);
         const arg = sp < 0 ? "" : line.slice(sp + 1);
+        // the pad is driving: gluewc hides the pointer until the mouse moves
+        if (!root.mouse && (cmd === "nav" || cmd === "press" || cmd === "home"))
+            Hyprland.dispatch("hidecursor");
         switch (cmd) {
         case "nav": root.nav(arg); break;
         case "press": root.pressed(arg); break;

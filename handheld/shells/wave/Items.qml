@@ -20,8 +20,14 @@ Item {
         return (d === 0 ? 500 : d < 0 ? 120 + (d + 1) * 80 : 680 + (d - 1) * 80) * u;
     }
 
+    // the model lands after it settles: DesktopEntries adds apps one by one at start,
+    // and a rebuild per app kept a 300-app library frozen for seconds
+    property var shown: []
+    onModelChanged: settle.restart()
+    Timer { id: settle; interval: 30; running: true; onTriggered: col.shown = col.model }
+
     Repeater {
-        model: col.model
+        model: col.shown
         Item {
             id: it
             required property var modelData

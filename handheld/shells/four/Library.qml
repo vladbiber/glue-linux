@@ -1,7 +1,7 @@
 import QtQuick
 import GlueHandheld
 
-// Everything installed: Games / Apps tabs (L1/R1) beside a grid, or one folder's apps.
+// Everything installed: Games / Apps tabs (L1/R1 or the d-pad) beside a grid, or one folder's apps.
 Item {
     id: root
 
@@ -10,6 +10,7 @@ Item {
     property real ky: 1
     property var folder: null
     property int tab: 0
+    property bool side: false       // focus on the Games / Apps column
     property alias current: grid.currentIndex
     readonly property var tabs: [{ name: "Games", glyph: "controller", list: Apps.games }, { name: "Apps", glyph: "apps", list: Apps.desktop }]
     readonly property var items: (folder ? folder.apps : tabs[tab].list).slice().sort((a, b) => a.name.localeCompare(b.name))
@@ -18,8 +19,23 @@ Item {
     signal activated(var item)
 
     function nav(d) {
-        const c = grid.columns, i = grid.currentIndex;
-        const n = d === "left" ? i - 1 : d === "right" ? i + 1 : d === "up" ? i - c : i + c;
+        if (side && !folder) {
+            if (d === "up" || d === "down")
+                setTab(tab + (d === "up" ? -1 : 1));
+            else if (d === "right" && items.length)
+                side = false;
+            return;
+        }
+        // GridView has no columns property
+        const c = Math.max(1, Math.round(grid.width / grid.cellWidth)), i = grid.currentIndex;
+        if (!folder && (!items.length || (d === "left" && i % c === 0))) {
+            side = true;
+            return;
+        }
+        let n = d === "left" ? i - 1 : d === "right" ? i + 1 : d === "up" ? i - c : i + c;
+        // down into a short last row lands on its last item
+        if (d === "down" && n >= items.length && Math.floor(i / c) < Math.floor((items.length - 1) / c))
+            n = items.length - 1;
         if (n >= 0 && n < items.length && !((d === "left" || d === "right") && Math.floor(n / c) !== Math.floor(i / c)))
             grid.currentIndex = n;
     }
@@ -60,7 +76,8 @@ Item {
                 required property int index
                 width: parent.width
                 height: 34 * root.k
-                color: root.tab === index ? "#26ffffff" : "transparent"
+                readonly property bool lit: root.tab === index && root.side
+                color: lit ? "#f0f6ff" : root.tab === index ? "#26ffffff" : "transparent"
                 border.color: root.tab === index ? "#f0f6ff" : "transparent"
                 border.width: Math.max(2, root.k * 1.2)
                 Glyph {
@@ -69,19 +86,20 @@ Item {
                     width: 20 * root.k
                     height: width
                     name: tabItem.modelData.glyph
+                    color: tabItem.lit ? "#0a2f8a" : "white"
                 }
                 Text {
                     x: 38 * root.k
                     anchors.verticalCenter: parent.verticalCenter
                     text: tabItem.modelData.name
-                    color: "white"
+                    color: tabItem.lit ? "#0a2f8a" : "white"
                     font.family: "Noto Sans"
                     font.pixelSize: 13 * root.k
                 }
                 Text {
                     anchors { right: parent.right; rightMargin: 10 * root.k; verticalCenter: parent.verticalCenter }
                     text: tabItem.modelData.list.length
-                    color: "white"
+                    color: tabItem.lit ? "#0a2f8a" : "white"
                     font.family: "Noto Sans"
                     font.pixelSize: 10 * root.k
                 }
@@ -100,7 +118,6 @@ Item {
         cellHeight: 83 * root.k
         clip: true
         model: root.items
-        highlightFollowsCurrentItem: false
         highlightRangeMode: GridView.ApplyRange
         preferredHighlightBegin: 0
         preferredHighlightEnd: height
@@ -140,13 +157,18 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent
-                visible: cell.focused
+                visible: cell.focused && !root.side
                 color: "transparent"
                 border.color: "#f0f6ff"
                 border.width: Math.max(2, root.k * 1.2)
             }
             TapHandler {
-                onTapped: cell.focused ? root.activated(cell.modelData) : grid.currentIndex = cell.index
+                onTapped: {
+                    if (cell.focused && !root.side)
+                        root.activated(cell.modelData);
+                    grid.currentIndex = cell.index;
+                    root.side = false;
+                }
             }
         }
     }
