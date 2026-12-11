@@ -1,6 +1,7 @@
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Wayland
 
@@ -13,10 +14,11 @@ PanelWindow {
     readonly property var sections: [
         { id: "wallpaper", name: "Wallpaper" }, { id: "controller", name: "Controller" },
         { id: "steam", name: "Steam" }, { id: "display", name: "Display" }, { id: "sound", name: "Sound" },
-        { id: "network", name: "Network" }, { id: "power", name: "Power" }, { id: "about", name: "About" }
+        { id: "network", name: "Network" }, { id: "bluetooth", name: "Bluetooth" }, { id: "power", name: "Power" },
+        { id: "about", name: "About" }
     ]
     readonly property var pages: ({ wallpaper: wallpaperPage, controller: controllerPage, steam: steamPage, display: displayPage,
-        sound: soundPage, network: networkPage, power: powerPage, about: aboutPage })
+        sound: soundPage, network: networkPage, bluetooth: bluetoothPage, power: powerPage, about: aboutPage })
     readonly property int index: Math.max(0, sections.findIndex(s => s.id === Session.settings))
     readonly property real u: screen ? Math.max(1, Math.min(screen.width / 1280, screen.height / 800)) : 1
     readonly property Item page: loader.item
@@ -112,6 +114,8 @@ PanelWindow {
                     root.back();
                 else if (b === "a")
                     root.inContent ? cnav.activate() : root.enter();
+                else if (b === "y" && root.inContent && root.page?.altHint)
+                    root.page.alt(cnav.current);
             });
         }
     }
@@ -190,6 +194,12 @@ PanelWindow {
                 button: "B"
                 label: root.inContent || root.page?.mode && root.page.mode !== "list" ? "Back" : "Close"
                 onTapped: root.back()
+            }
+            PadHint {
+                button: "Y"
+                label: root.page?.altHint ?? ""
+                visible: root.inContent && label !== ""
+                onTapped: root.page.alt(cnav.current)
             }
             PadHint { button: "←→"; label: "Adjust"; visible: root.inContent && cnav.current?.kind === "slider" }
             PadHint { button: "L1"; label: "Previous"; onTapped: root.step(-1) }
@@ -736,6 +746,87 @@ PanelWindow {
                         onActivated: fl.pick(modelData)
                     }
                 }
+            }
+        }
+    }
+
+    Component {
+        id: bluetoothPage
+        Flickable {
+            id: bt
+            readonly property var adapter: Bluetooth.defaultAdapter
+            readonly property var devices: (adapter?.devices.values ?? [])
+                .filter(d => d.paired || d.deviceName)
+                .sort((a, b) => b.connected - a.connected || b.paired - a.paired || a.name.localeCompare(b.name))
+            property string pending     // address being paired: trust and connect it once paired
+            property Item body: col
+            property Flickable flick: bt
+            readonly property string altHint: cnav.current?.dev?.paired ? "Forget" : ""
+            function alt(it) {
+                if (it?.dev?.paired)
+                    it.dev.forget();
+            }
+            function use(d) {
+                if (d.connected) {
+                    d.disconnect();
+                } else if (d.paired) {
+                    d.trusted = true;
+                    d.connect();
+                } else if (!d.pairing) {
+                    pending = d.address;
+                    d.pair();
+                }
+            }
+
+            // searches and accepts pairing only while this section is open; the dry run never touches the radio
+            readonly property bool live: !!adapter?.enabled && !Quickshell.env("GLUE_HANDHELD_DRYRUN")
+            Binding { target: bt.adapter; property: "discovering"; value: true; when: bt.live }
+            Binding { target: bt.adapter; property: "pairable"; value: true; when: bt.live }
+
+            contentHeight: col.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: col
+                width: bt.width
+                spacing: 10 * root.u
+                Note { visible: !bt.adapter; text: "No Bluetooth adapter found." }
+                PanelItem {
+                    visible: !!bt.adapter
+                    kind: "toggle"
+                    text: "Bluetooth"
+                    checked: !!bt.adapter?.enabled
+                    onActivated: bt.adapter.enabled = !bt.adapter.enabled
+                }
+                Note {
+                    visible: !!bt.adapter?.enabled
+                    text: "To pair a controller, put it in pairing mode and pick it below. PS4: hold Share and PS until the light bar flashes. "
+                        + "PS5: hold Create and PS. Xbox: hold the pair button on top."
+                }
+                Repeater {
+                    model: bt.adapter?.enabled ? bt.devices : []
+                    PanelItem {
+                        required property var modelData
+                        readonly property var dev: modelData
+                        text: dev.name || dev.address
+                        detail: dev.connected ? "Connected" + (dev.batteryAvailable ? "  ·  " + Math.round(dev.battery * 100) + "%" : "")
+                            : dev.pairing ? "Pairing…" : dev.paired ? "Paired" : "Found"
+                        hint: dev.connected ? "Disconnect" : dev.paired ? "Connect" : "Pair"
+                        selected: dev.connected
+                        onActivated: bt.use(dev)
+                        Connections {
+                            target: dev
+                            function onPairedChanged() {
+                                if (!dev.paired || bt.pending !== dev.address)
+                                    return;
+                                bt.pending = "";
+                                dev.trusted = true;
+                                dev.connect();
+                            }
+                        }
+                    }
+                }
+                Note { visible: !!bt.adapter?.enabled && !bt.devices.length; text: "Looking for devices…" }
             }
         }
     }

@@ -51,7 +51,7 @@ only while `Session.front` is yours: gluewc gives it to the oldest layer that wa
 | `quickMenu`, `keyboard`, `settings` | the shared panels; `settings` is a section name or "" |
 | `showHome()`, `hideHome()`, `toggleHome()` | |
 | `switchTo(toplevel)` | bring an open app to the front |
-| `openSettings(section)` | wallpaper controller steam display sound network power about |
+| `openSettings(section)` | wallpaper controller steam display sound network bluetooth power about |
 | `launching` | an app was started and its window has not opened yet |
 
 Home: tap = home, or back to the last app from home; double tap = the app
@@ -103,7 +103,7 @@ panels draw with these. Each desktop sets them once at start.
 ### Shared panels
 Put these in every desktop's ShellRoot: `Osk {}`, `QuickMenu {}`, `SettingsPanel {}`.
 Settings has wallpaper (`wallpapers/`, our own, made by `make.py`), controller
-binds, Steam, display, sound, network, power and about.
+binds, Steam, display, sound, network, Bluetooth (pairs controllers), power and about.
 
 ## Login screen
 

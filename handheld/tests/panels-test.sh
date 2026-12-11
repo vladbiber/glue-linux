@@ -11,8 +11,8 @@ binds() { cat "$HH_W/home/.config/glue-pad/binds.conf"; }
 json() { cat "$HH_W/home/.config/glue-handheld/settings.json" 2>/dev/null; }
 press() { for b in "$@"; do hh_pad "$b"; done; }
 down() { i=0; while [ $i -lt "$1" ]; do hh_pad down; i=$((i+1)); done; }
-# the quick menu rows: volume brightness wifi keyboard mouse settings power
-settings() { press qam; down 5; press a; sleep 0.5; }
+# the quick menu rows: volume brightness wifi bluetooth keyboard mouse settings power
+settings() { press qam; down 6; press a; sleep 0.5; }
 
 hh_start demo 1280x800 || exit 1
 # the headless seat has no keyboard until the first virtual one, and that first key is lost
@@ -27,13 +27,13 @@ press b
 ok "B closes it"                        'state | grep -q "^front home"'
 hh_pad combo home start;                 sleep 0.3
 ok "Home+Start opens it"                'state | grep -q "^front quickmenu"'
-down 6; press a a;                       hh_shot qm-power >/dev/null
+down 7; press a a;                       hh_shot qm-power >/dev/null
 ok "power waits for a second A"         '! grep -q "glue-handheld: power" "$HH_W/qs.log"'
 press a;                                 sleep 0.3
 ok "second A suspends and closes"       'grep -q "glue-handheld: power suspend" "$HH_W/qs.log" && state | grep -q "^front home"'
-press qam; down 3; press a;              sleep 0.3
+press qam; down 4; press a;              sleep 0.3
 ok "keyboard toggle shows the OSK"      'state | grep -q "^front keyboard"'
-hh_pad home;                             press qam; down 4; press a; sleep 0.3
+hh_pad home;                             press qam; down 5; press a; sleep 0.3
 ok "mouse toggle turns mouse mode on"   'state | grep -q "mouse true$"'
 hh_pad combo home select;                sleep 0.3
 ok "Home+Select turns it off"           'state | grep -q "mouse false$"'
@@ -75,7 +75,9 @@ ok "password typed on the OSK joins"    'hh_stublog | grep -qx "nmcli dev wifi c
 press down a;                            sleep 0.8
 ok "an open network needs no password"  'hh_stublog | grep -qx "nmcli dev wifi connect Library Guest"'
 hh_shot network-done >/dev/null
-press b r1;                              scans=$(stubs "SECURITY")
+press b r1;                              sleep 0.5; hh_shot bluetooth >/dev/null
+ok "Bluetooth has its section"          'state | grep -q "settings bluetooth"'
+press r1;                                scans=$(stubs "SECURITY")
 press a down a;                          hh_shot settings-power >/dev/null
 ok "power asks before acting"           '! grep -q "glue-handheld: power reboot" "$HH_W/qs.log"'
 press b r1;                              sleep 0.5; hh_shot about >/dev/null; press a
@@ -95,7 +97,7 @@ press qam;                               sleep 0.4; hh_shot qm-1920 >/dev/null
 press b;                                 settings; hh_shot wallpaper-1920 >/dev/null
 press r1 a;                              hh_shot controller-1920 >/dev/null
 press b r1 r1 r1 r1;                     sleep 1; press a down a; sleep 0.5; press a right a; hh_shot network-prompt-1920 >/dev/null
-press start b r1 r1;                     sleep 0.5; hh_shot about-1920 >/dev/null
+press start b r1 r1 r1;                  sleep 0.5; hh_shot about-1920 >/dev/null
 ok "1920x1080: no QML errors"           '[ -z "$(hh_log)" ]'
 [ $fails -eq 0 ] || hh_log
 hh_stop

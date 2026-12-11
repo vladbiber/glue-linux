@@ -37,6 +37,7 @@ PanelWindow {
         { title: "Wallpaper", glyph: "image", section: "wallpaper" }, { title: "Controller", glyph: "pad", section: "controller" },
         { title: "Steam", glyph: "shelf", section: "steam" }, { title: "Display", glyph: "display", section: "display" },
         { title: "Sound", glyph: "speaker", section: "sound" }, { title: "Network", glyph: "wifi", section: "network" },
+        { title: "Bluetooth", glyph: "bluetooth", section: "bluetooth" },
         { title: "Power", glyph: "bolt", section: "power" }, { title: "About", glyph: "info", section: "about" }
     ]
     readonly property var pinnedList: fill(Apps.pinned.map(appEntry).concat(Apps.folders.map(f => ({

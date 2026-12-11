@@ -1,9 +1,10 @@
 import QtQuick
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Wayland
 
 // Quick menu over anything (QAM button, Home+Start): volume, brightness,
-// Wi-Fi, keyboard, mouse mode, settings, power. Colours come from Theme.
+// Wi-Fi, Bluetooth, keyboard, mouse mode, settings, power. Colours come from Theme.
 PanelWindow {
     id: root
 
@@ -140,6 +141,15 @@ PanelWindow {
                     detail: Sys.wifi || (Sys.online ? "Wired" : "Not connected")
                     hint: "Networks"
                     onActivated: Session.openSettings("network")
+                }
+                PanelItem {
+                    readonly property var on: Bluetooth.devices.values.filter(d => d.connected)
+                    visible: root.page === "main"
+                    text: "Bluetooth"
+                    detail: !Bluetooth.defaultAdapter ? "Not found" : !Bluetooth.defaultAdapter.enabled ? "Off"
+                        : on.length ? on.map(d => d.name).join(", ") : "On"
+                    hint: "Devices"
+                    onActivated: Session.openSettings("bluetooth")
                 }
                 PanelItem {
                     visible: root.page === "main"

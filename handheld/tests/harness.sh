@@ -185,7 +185,7 @@ hh_stublog() { cat "$HH_W/stubs.log" 2>/dev/null; }
 hh_shot() { WAYLAND_DISPLAY=$HH_SOCK grim "$HH_OUT/$1.png" && echo "$HH_OUT/$1.png"; }
 hh_status() { WAYLAND_DISPLAY=$HH_SOCK "${HH_GLUEWC}-msg" status 2>/dev/null | head -1; }
 # QML warnings and errors from the shell
-hh_log() { sed 's/\x1b\[[0-9;]*m//g' "$HH_W/qs.log" | grep -iE 'warn|error|TypeError|ReferenceError|failed' | grep -vE 'qt\.qpa|qt\.svg|File does not exist|dropped operation|pipewire context' | tail -${1:-30}; }
+hh_log() { sed 's/\x1b\[[0-9;]*m//g' "$HH_W/qs.log" | grep -iE 'warn|error|TypeError|ReferenceError|failed' | grep -vE 'qt\.qpa|qt\.svg|File does not exist|dropped operation|pipewire context|"org.bluez"' | tail -${1:-30}; }
 hh_alive() { kill -0 "$HH_QS" 2>/dev/null && kill -0 "$HH_GW" 2>/dev/null; }
 
 hh_stop() {
