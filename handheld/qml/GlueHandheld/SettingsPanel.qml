@@ -503,6 +503,13 @@ PanelWindow {
                         }
                     }
                 }
+                PanelItem {
+                    visible: fl.mode === "list"
+                    text: "Button icons"
+                    detail: ({ playstation: "PlayStation  ✕ ○ □ △", xbox: "Xbox  A B X Y" })[Settings.data.buttons] ?? "Automatic"
+                    hint: "Change"
+                    onActivated: Settings.data.buttons = ({ auto: "playstation", playstation: "xbox" })[Settings.data.buttons] ?? "auto"
+                }
 
                 Text {
                     visible: fl.mode === "record"

@@ -30,7 +30,7 @@ hh_shot home-folder-card >/dev/null
 
 first; hh_pad right; hh_pad a; sleep 0.5; hh_shot home-folder >/dev/null
 hh_pad a; sleep 1.5
-ok "A in a folder starts the game"    'hh_stublog | grep -q "steam steam://rungameid/2001" && hh_status | grep -q " 1,0,"'
+ok "A in a folder starts the game"    'hh_stublog | grep -q "steam -gamepadui steam://rungameid/2001" && hh_status | grep -q " 1,0,"'
 
 hh_pad home; sleep 0.5
 hh_pad y; sleep 0.4; hh_pad r1; sleep 0.3; hh_shot home-library >/dev/null

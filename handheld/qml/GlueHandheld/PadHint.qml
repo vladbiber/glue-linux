@@ -17,7 +17,7 @@ Row {
         Text {
             id: key
             anchors.centerIn: parent
-            text: hint.button
+            text: Pad.label(hint.button)
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: 13 * hint.u

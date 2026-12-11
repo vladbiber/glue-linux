@@ -18,6 +18,7 @@ exec 4>"$W/pad"
 sleep 0.2
 k() { echo "k $1 $2" >&4; }
 a() { echo "a $1 $2" >&4; }
+v() { echo "v $1" >&4; }
 mark() { sleep "${2:-0.05}"; echo "-- $1" >> "$W/out"; }
 fails=0
 # lines printed between two marks
@@ -40,6 +41,7 @@ k 314 1; k 315 1; k 315 0; k 314 0;     mark cmd 0.3
 echo "record 1" >&3; sleep 0.1; k 316 1; k 308 1; a 17 -1; a 17 0; k 308 0; k 316 0; sleep 0.1; echo "record 0" >&3; mark record 0.15
 echo "mouse 1" >&3; sleep 0.1; k 304 1; k 304 0; sleep 0.1; echo "mouse 0" >&3; mark mouse 0.15
 echo "home+a = @x" > "$W/binds.conf";   mark reload 0.3
+v 054c; k 307 1; k 307 0; k 308 1; k 308 0; mark sony
 
 ok "ready and binds read"     'grep -qx "binds 3" "$W/out" && grep -qx ready "$W/out"'
 ok "a press and release"      '[ "$(between start press | tr "\n" ,)" = "press a,release a," ]'
@@ -57,6 +59,7 @@ ok "command bind runs"        '[ -e "$W/ran" ]'
 ok "record: raw presses, no binds" '[ "$(between cmd record | tr "\n" ,)" = "record 1,press home,press y,press up,release up,release y,release home,record 0," ]'
 ok "mouse mode clicks"        '[ "$(between record mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,mouse 0," ]'
 ok "binds reload on save"     '[ "$(between mouse reload)" = "binds 1" ]'
+ok "Sony: triangle is y, square x" '[ "$(between reload sony | tr "\n" ,)" = "pad add 054c test,press y,release y,press x,release x," ]'
 kill -0 $PID 2>/dev/null; ok "still running" '[ $? -eq 0 ]'
 [ $fails -eq 0 ] && echo "all passed" || { cat "$W/out"; cat "$W/err"; }
 exit $fails

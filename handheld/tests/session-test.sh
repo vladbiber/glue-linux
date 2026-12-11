@@ -26,6 +26,11 @@ printf 'animations = false\noutput = HEADLESS-1 mode=1280x800\n' > "$W/home/.con
 hh_fakesteam "$W/home"
 hh_fakeapps "$W"
 hh_stubs "$W"
+# a laptop with a TV in: the TV mirrors the built-in panel
+mkdir -p "$W/drm/card1-HDMI-A-1" "$W/drm/card2-eDP-1" "$W/drm/card2-DP-3"
+echo connected | tee "$W/drm/card1-HDMI-A-1/status" > "$W/drm/card2-eDP-1/status"; echo disconnected > "$W/drm/card2-DP-3/status"
+check "a TV mirrors the laptop panel" "[ \"\$(GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/drm $HH/bin/glue-handheld-output)\" = 'output = * mirror=eDP-1' ]"
+check "no panel, no mirror" "[ -z \"\$(GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/none $HH/bin/glue-handheld-output)\" ]"
 cat > "$W/bin/gluewc-session" <<EOF
 #!/bin/sh
 echo "gluewc-session \$*" >> "$W/stubs.log"
@@ -75,7 +80,7 @@ check "new desktop process" "[ -n '$QS2' ] && [ '$QS2' != '$QS' ]"
 hh_pad right
 hh_pad a
 sleep 1.5
-check "the pad drives the new desktop" "grep -q 'steam steam://rungameid/2001' '$W/stubs.log'"
+check "the pad drives the new desktop" "grep -q 'steam -gamepadui steam://rungameid/2001' '$W/stubs.log'"
 hh_shot session-restarted >/dev/null
 errs=$(sed 's/\x1b\[[0-9;]*m//g' "$W/state/glue-handheld.log" | grep -iE 'TypeError|ReferenceError|qml.*error' | head -5)
 check "no QML errors" "[ -z \"\$errs\" ]"

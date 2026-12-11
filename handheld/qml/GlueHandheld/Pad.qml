@@ -19,7 +19,14 @@ Singleton {
     // Session.front, so a press that changes the front doesn't also reach the new one
     property string front: ""
 
-    property int pads: 0
+    property var vendors: []        // one per pad connected, "054c" is Sony
+    readonly property int pads: vendors.length
+    // ✕ ○ □ △ instead of A B X Y: picked in settings, or whenever a PlayStation pad is in
+    readonly property bool ps: Settings.data.buttons === "playstation" || (Settings.data.buttons !== "xbox" && vendors.indexOf("054c") >= 0)
+    readonly property var _ps: ({ a: "✕", b: "○", x: "□", y: "△", start: "Options", select: "Share", home: "PS" })
+    function label(b) {
+        return ps ? (_ps[b.toLowerCase()] ?? b) : b;
+    }
     property bool mouse: false
     // while our UI is in front, games do not see the presses
     property bool grab: false
@@ -42,7 +49,15 @@ Singleton {
         case "home": root.home(arg); break;
         case "action": root.action(arg); break;
         case "mouse": root.mouse = arg === "1"; break;
-        case "pad": root.pads = Math.max(0, root.pads + (arg.startsWith("add") ? 1 : -1)); break;
+        case "pad": {
+            const v = arg.split(" ")[1] || "", list = root.vendors.slice(), i = list.indexOf(v);
+            if (arg.startsWith("add"))
+                list.push(v);
+            else if (list.length)
+                list.splice(i >= 0 ? i : 0, 1);
+            root.vendors = list;
+            break;
+        }
         }
     }
 

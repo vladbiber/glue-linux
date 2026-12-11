@@ -58,7 +58,7 @@ Singleton {
     }
     function pretty(combo) {
         const names = { home: "Home", qam: "Quick access", select: "Select", start: "Start", up: "Up", down: "Down", left: "Left", right: "Right" };
-        return combo.split("+").map(b => names[b] ?? b.toUpperCase()).join(" + ");
+        return combo.split("+").map(b => Pad.label(names[b] ?? b.toUpperCase())).join(" + ");
     }
     // why a combo cannot be bound, "" when it can
     function taken(combo) {

@@ -1,6 +1,7 @@
 #!/bin/sh
-# gluewc output lines for the handheld this runs on; nothing for other machines.
+# gluewc output lines for the machine this runs on.
 dmi=${GLUE_DMI_DIR:-/sys/class/dmi/id}
+drm=${GLUE_DRM_DIR:-/sys/class/drm}
 vendor=$(cat "$dmi/sys_vendor" 2>/dev/null)
 product=$(cat "$dmi/product_name" 2>/dev/null)
 case "$vendor:$product" in
@@ -9,3 +10,10 @@ Valve:Jupiter* | Valve:Galileo*)
 	echo "output = eDP-1 transform=270" ;;
 esac
 # the Ally needs nothing: its panel is landscape, and scale 1 keeps XWayland games sharp
+# a TV or monitor plugged in shows the built-in panel; with the lid shut gluewc hands it the picture
+for c in "$drm"/card*-eDP-* "$drm"/card*-LVDS-* "$drm"/card*-DSI-*; do
+	[ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+	n=${c##*/}
+	echo "output = * mirror=${n#card*-}"
+	break
+done

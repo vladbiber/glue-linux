@@ -18,7 +18,7 @@ ShellRoot {
 
     // wlroots 0.20 drops the screen on a VT switch and makes a new one: rebuild the windows on it
     Variants {
-        model: Quickshell.screens.length ? [Quickshell.screens[0]] : []
+        model: Sys.screen ? [Sys.screen] : []
         Scope {
             id: on
             required property var modelData

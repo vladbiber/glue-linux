@@ -63,6 +63,10 @@ hh_fakeapps() {
 	settings|Settings|preferences-system
 	videos|Videos|video-x-generic
 	APPS
+	# HH_APPS=N: N more, for a library as long as a real install's
+	i=0; while [ "$i" -lt "${HH_APPS:-0}" ]; do i=$((i + 1))
+		printf '[Desktop Entry]\nType=Application\nName=Zz App %03d\nIcon=application-x-executable\nExec=true\n' "$i" \
+			> "$1/home/.local/share/applications/zz$i.desktop"; done
 }
 
 # stand-ins so the bench never touches the host's volume, screen, network,

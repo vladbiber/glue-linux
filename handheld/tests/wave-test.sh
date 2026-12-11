@@ -71,7 +71,7 @@ ok "Yes suspends (dry run)" 'grep -q "glue-handheld: power suspend" "$HH_W/qs.lo
 # launch a game and an app
 for i in 1 2 3; do hh_pad right; done
 hh_pad up; hh_pad a; sleep 1.5
-ok "A launches the game through Steam" 'hh_stublog | grep -q "steam steam://rungameid/2000"'
+ok "A launches the game through Steam" 'hh_stublog | grep -q "steam -gamepadui steam://rungameid/2000"'
 ok "home hides when it opens" 'has "\"front\":\"\"" && has "\"active\":\"steam_app_2000\""'
 hh_pad home
 ok "Home brings it back" 'has "\"front\":\"home\""'

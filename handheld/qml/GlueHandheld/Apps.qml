@@ -22,6 +22,14 @@ Singleton {
         appId: "steam_app_" + g.appid, appid: g.appid, lastPlayed: g.lastPlayed, art: g }))
     readonly property var all: games.concat(desktop).sort((a, b) => a.name.localeCompare(b.name))
     readonly property var recents: ids(Settings.data.recents)
+    // the ten last used: launched from here, or played through Steam
+    readonly property var top: all.map(a => ({ a: a, t: lastUsed(a) })).filter(x => x.t > 0)
+        .sort((x, y) => y.t - x.t).slice(0, 10).map(x => x.a)
+    function lastUsed(a) {
+        const r = Settings.data.recents.indexOf(a.id);
+        // recents from before launch times were kept still count, behind every timed one
+        return Math.max((Settings.data.used || {})[a.id] || (r >= 0 ? 100 - r : 0), (a.lastPlayed || 0) * 1000);
+    }
     readonly property var pinned: ids(Settings.data.pins)
     readonly property var folders: (Settings.data.folders || []).map(f => ({ id: "folder:" + f.name, kind: "folder", name: f.name, apps: ids(f.apps) }))
     // what a fresh home fills with when there are no games; the rest is in the library
@@ -43,7 +51,16 @@ Singleton {
         if (!app || app.kind === "folder")
             return;
         Settings.data.recents = [app.id].concat(Settings.data.recents.filter(x => x !== app.id)).slice(0, 24);
+        Settings.data.used = Object.assign({}, Settings.data.used, { [app.id]: Date.now() });
         const w = running(app);
+        if (app.id === "app:steam") {
+            // Big Picture: the pad moves through all of Steam, not only its games
+            Quickshell.execDetached(["steam", "-gamepadui", "steam://open/bigpicture"]);
+            if (w)
+                Windows.activate(w);
+            launched(app, !!w);
+            return;
+        }
         if (w) {
             Windows.activate(w);
             launched(app, true);
@@ -51,7 +68,7 @@ Singleton {
         }
         launched(app, false);
         if (app.kind === "steam")
-            Quickshell.execDetached(["steam", "steam://rungameid/" + app.appid]);
+            Quickshell.execDetached(["steam", "-gamepadui", "steam://rungameid/" + app.appid]);
         else
             app.entry.execute();
     }

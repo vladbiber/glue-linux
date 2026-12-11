@@ -2,7 +2,7 @@
  * Prints one line per event for the shell on stdout, runs the user's binds
  * and, in mouse mode, drives a virtual mouse for desktops that need a pointer.
  *
- * stdout: ready | pad add NAME | pad remove | press B | release B | nav DIR
+ * stdout: ready | pad add VENDOR NAME | pad remove VENDOR | press B | release B | nav DIR
  *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
  *         grab 0|1 | record 0|1
  * stdin:  grab 0|1 | mouse 0|1 | record 0|1
@@ -46,6 +46,7 @@ enum { H_IDLE, H_DOWN, H_WAIT, H_HELD, H_USED };
 
 struct dev {
 	int fd, dpadkeys, rtrig;	/* has BTN_DPAD_*, ABS_Z/RZ are triggers */
+	unsigned short vendor;	/* USB vendor id, 054c is Sony */
 	char path[300];
 	struct input_absinfo abs[ABS_CNT];
 	unsigned char src[NBTN];
@@ -368,6 +369,9 @@ static void
 event(struct dev *d, int type, int code, int val)
 {
 	int b;
+	/* Sony pads report triangle as BTN_NORTH (= BTN_X): make x the left button, as on Xbox pads */
+	if (d->vendor == 0x054c && type == EV_KEY && (code == BTN_NORTH || code == BTN_WEST))
+		code ^= BTN_NORTH ^ BTN_WEST;
 	if (type == EV_KEY && val != 2 && (b = keybtn(code)) >= 0)
 		set(d, b, SRC_KEY, val);
 	else if (type == EV_ABS && code < ABS_CNT)
@@ -380,6 +384,7 @@ adddev(const char *path)
 	unsigned long keys[KEY_CNT / (8 * sizeof(long)) + 1] = { 0 };
 	unsigned long absb[ABS_CNT / (8 * sizeof(long)) + 1] = { 0 };
 	char name[128] = "";
+	struct input_id id = { 0 };
 	struct dev *d;
 	int i, fd;
 
@@ -389,6 +394,7 @@ adddev(const char *path)
 	if (ndev == MAXDEV || (fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
 		return;
 	ioctl(fd, EVIOCGNAME(sizeof name - 1), name);
+	ioctl(fd, EVIOCGID, &id);
 	if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !BIT(keys, BTN_SOUTH)
 			|| strstr(name, "glue-pad")) {
 		close(fd);
@@ -399,6 +405,7 @@ adddev(const char *path)
 	d->fd = fd;
 	snprintf(d->path, sizeof d->path, "%s", path);
 	d->dpadkeys = BIT(keys, BTN_DPAD_UP);
+	d->vendor = id.vendor;
 	ioctl(fd, EVIOCGBIT(EV_ABS, sizeof absb), absb);
 	for (i = 0; i < ABS_CNT; i++)
 		if (BIT(absb, i))
@@ -406,7 +413,7 @@ adddev(const char *path)
 	d->rtrig = BIT(absb, ABS_RX);
 	if (grab)
 		ioctl(fd, EVIOCGRAB, 1);
-	out("pad add %s", name);
+	out("pad add %04x %s", id.vendor, name);
 }
 
 static void
@@ -418,8 +425,8 @@ deldev(int i)
 		for (s = 1; s <= SRC_TRIG; s <<= 1)
 			set(d, b, s, 0);
 	close(d->fd);
+	out("pad remove %04x", d->vendor);
 	devs[i] = devs[--ndev];
-	out("pad remove");
 }
 
 static void
@@ -603,11 +610,16 @@ lines(int fd, char *buf, size_t size, size_t *len, void (*fn)(char *))
 	return 1;
 }
 
-/* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes */
+/* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes, "v VENDOR" its maker */
 static void
 testline(char *l)
 {
 	int code, val;
+	if (l[0] == 'v') {
+		devs[0].vendor = strtol(l + 1, NULL, 16);
+		out("pad add %04x test", devs[0].vendor);
+		return;
+	}
 	if (sscanf(l + 1, "%d %d", &code, &val) == 2)
 		event(&devs[0], l[0] == 'k' ? EV_KEY : EV_ABS, code, val);
 }

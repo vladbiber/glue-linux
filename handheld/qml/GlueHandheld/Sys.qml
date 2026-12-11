@@ -10,6 +10,9 @@ import Quickshell.Services.Pipewire
 Singleton {
     id: root
 
+    // the built-in panel when there is one: a TV plugged in mirrors it (glue-handheld-output)
+    readonly property var screen: Quickshell.screens.find(s => /^(eDP|LVDS|DSI)/.test(s.name)) ?? Quickshell.screens[0] ?? null
+
     readonly property date now: clock.date
     readonly property string time: Qt.formatTime(clock.date, "HH:mm")
 

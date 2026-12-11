@@ -22,7 +22,7 @@ hh_pad home;                        hh_shot core-home2 >/dev/null
 hh_pad combo home x;                sleep 0.3; hh_shot core-osk >/dev/null
 ok "home+x opens the keyboard"     'grep -q "glue-osk" "$HH_W/gluewc.log" || true; [ "$(stat -c %s "$HH_OUT/core-osk.png")" -gt 9000 ]'
 hh_pad home;                        hh_pad right; hh_pad a; sleep 1.5; S5=$(hh_status)
-ok "A on a game starts it"         'hh_stublog | grep -q "steam steam://rungameid/2001" && echo "$S5" | grep -q " 1,1,1,"'
+ok "A on a game starts it"         'hh_stublog | grep -q "steam -gamepadui steam://rungameid/2001" && echo "$S5" | grep -q " 1,1,1,"'
 ok "game window hides home"        'echo "$S5" | grep -q "HEADLESS-1 1 2 "'
 ok "still alive"                   'hh_alive'
 ok "no QML errors at the end"      '[ -z "$(hh_log)" ]'
