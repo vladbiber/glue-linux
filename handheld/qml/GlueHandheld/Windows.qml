@@ -18,6 +18,7 @@ Singleton {
     property int _last: 0
 
     signal opened(var toplevel)
+    signal closed(bool front)   // front: it was the app last in front
 
     // a restarted shell finds apps already open, so onListChanged never fires for them
     Component.onCompleted: Hyprland.refreshToplevels()
@@ -25,9 +26,12 @@ Singleton {
     onListChanged: {
         // Hyprland.toplevels stays empty until asked; activate() looks windows up there
         Hyprland.refreshToplevels();
+        const front = recent.length > 0 && list.indexOf(recent[0]) < 0;
         recent = recent.filter(t => list.indexOf(t) >= 0);
         if (list.length > _last && list.length > 0)
             opened(list[list.length - 1]);
+        else if (list.length < _last)
+            closed(front);
         _last = list.length;
     }
 

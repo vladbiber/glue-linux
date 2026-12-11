@@ -654,6 +654,10 @@ PanelWindow {
                 onActivated: Sys.toggleMute()
             }
             Note { visible: !Sys.sink; text: "No sound output found." }
+            Note {
+                visible: Pad.vendors.indexOf("054c") >= 0 && !Sys.padSink
+                text: "Headphones in the PlayStation controller need its USB cable: over Bluetooth Linux has no sound for it."
+            }
             // speakers, the monitor's HDMI, Bluetooth headphones: the one picked plays everything
             Repeater {
                 model: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)

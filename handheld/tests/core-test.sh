@@ -31,9 +31,19 @@ hh_win app3
 ok "back to an app: mouse again"   '[ "$(mstate)" = "mouse true" ]'
 hh_win rocks.shy.VacuumTube
 ok "YouTube's TV app keeps the pad" '[ "$(mstate)" = "mouse false" ]'
+bstate() { sed -n 's/.*glue-handheld: \(front .*\) mouse .*/\1/p' "$HH_W/qs.log" | tail -1; }
+WAYLAND_DISPLAY=$HH_SOCK foot -a closer sleep 600 >/dev/null 2>&1 & CL=$!; sleep 1
+kill $CL; sleep 1
+ok "the app in front closes: home, not an empty screen" 'bstate | grep -q "^front home "'
 ok "still alive"                   'hh_alive'
 ok "no QML errors at the end"      '[ -z "$(hh_log)" ]'
 [ $fails -eq 0 ] || { hh_log; sed "s/\x1b\[[0-9;]*m//g" "$HH_W/qs.log" | grep -v svg | tail -12; }
+hh_stop
+# a cold Steam opens its own window, which closes before the game's appears
+hh_start demo || exit 1
+touch "$HH_W/steamfirst"
+hh_pad a; sleep 3.5
+ok "Steam's window first: the game still ends in front" 'hh_stublog | grep -q rungameid/2000 && bstate | grep -q "^front  settings  active steam_app_2000"'
 hh_stop
 [ $fails -eq 0 ] && echo "all passed"
 exit $fails

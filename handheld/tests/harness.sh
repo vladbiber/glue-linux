@@ -92,6 +92,8 @@ hh_stubs() {
 	#!/bin/sh
 	echo "steam \$*" >> "$1/stubs.log"
 	id=\$(echo "\$*" | sed -n 's/.*rungameid\/\([0-9]*\).*/\1/p')
+	# like a cold start: Steam's own window opens and closes before the game's
+	[ -n "\$id" ] && [ -e "$1/steamfirst" ] && { foot -a steam -T Steam sleep 0.6 & sleep 1.5; }
 	[ -n "\$id" ] && exec foot -a "steam_app_\$id" -T "game \$id" sleep 600
 	exit 0
 	STUB

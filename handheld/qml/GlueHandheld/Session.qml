@@ -17,6 +17,7 @@ Singleton {
     property bool keyboard: false
     property string settings: ""    // open settings section, "" when closed
     property bool launching: false
+    property string _expect: ""     // the window a launch waits for, "" takes any
     // who gets the pad now: keyboard, quickmenu, settings, switcher, home, or "" for the app
     readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : settings ? "settings" : switcher ? "switcher" : homeShown ? "home" : ""
 
@@ -103,23 +104,32 @@ Singleton {
     }
     Connections {
         target: Windows
-        function onOpened() {
-            if (root.launching) {
+        function onOpened(t) {
+            if (!root.launching)
+                return;
+            root._home = false;
+            // Steam's own windows can open before the game's
+            if (!root._expect || (t?.appId ?? "").toLowerCase() === root._expect)
                 root.launching = false;
-                root._home = false;
-            }
+        }
+        function onClosed(front) {
+            if (front)
+                closedTimer.restart();
         }
     }
+    // the app in front closed: home rather than an empty screen, unless focus went to a window beside it
+    Timer { id: closedTimer; interval: 300; onTriggered: if (!Windows.list.some(t => t.activated)) root._home = true }
     Connections {
         target: Apps
         function onLaunched(app, running) {
             if (running) {
                 root._home = false;
             } else {
+                root._expect = app.kind === "steam" ? app.appId.toLowerCase() : "";
                 root.launching = true;
                 launchTimeout.restart();
             }
         }
     }
-    Timer { id: launchTimeout; interval: 20000; onTriggered: root.launching = false }
+    Timer { id: launchTimeout; interval: 60000; onTriggered: root.launching = false }
 }
