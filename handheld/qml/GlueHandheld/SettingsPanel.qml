@@ -3,6 +3,7 @@ import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 
 // Settings over anything, opened with Session.openSettings(section): sections on
@@ -631,6 +632,18 @@ PanelWindow {
                 onActivated: Sys.toggleMute()
             }
             Note { visible: !Sys.sink; text: "No sound output found." }
+            // speakers, the monitor's HDMI, Bluetooth headphones: the one picked plays everything
+            Repeater {
+                model: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
+                PanelItem {
+                    required property var modelData
+                    text: modelData.description || modelData.nickname || modelData.name
+                    detail: modelData === Sys.sink ? "In use" : ""
+                    hint: "Use"
+                    selected: modelData === Sys.sink
+                    onActivated: Pipewire.preferredDefaultAudioSink = modelData
+                }
+            }
         }
     }
 
