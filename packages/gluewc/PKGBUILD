@@ -2,9 +2,9 @@
 # gluewc: the default Glue session. Built against the distribution's
 # wlroots0.20 and scenefx0.5, not the copies install.sh would compile.
 pkgname=gluewc
-pkgver=0.3.0.r49.64fd9ad
+pkgver=0.3.0.r50.b740f04
 pkgrel=1
-_commit=64fd9ad0d2a256c23906c7e79d65363f45f6df64
+_commit=b740f0424cd5d32184d32c3c6b155575077adb82
 pkgdesc="Animated Wayland compositor with BSP, scrolling and infinite-canvas layouts"
 arch=('x86_64')
 url="https://github.com/vladbiber/gluewc"
