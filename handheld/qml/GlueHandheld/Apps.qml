@@ -115,6 +115,21 @@ Singleton {
         _folders(fs => fs.forEach(f => { if (f.name === name) f.apps = []; }));
     }
 
+    // TV apps (glue-handheld-tvapps): "" installing installed failed
+    property string tvState: ""
+    readonly property bool tvInstalled: desktop.some(a => a.appId === "chrome-www.netflix.com__-Default")
+    function installTv() {
+        if (tv.running)
+            return;
+        tvState = "installing";
+        tv.running = true;
+    }
+    Process {
+        id: tv
+        command: ["glue-handheld-tvapps"]
+        onExited: code => root.tvState = code === 0 ? "installed" : "failed"
+    }
+
     function refreshSteam() {
         scan.running = true;
     }

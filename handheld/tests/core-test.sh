@@ -27,6 +27,10 @@ hh_pad home;                        hh_pad right; hh_pad a; sleep 1.5; S5=$(hh_s
 ok "A on a game starts it"         'hh_stublog | grep -q "steam -gamepadui steam://rungameid/2001" && echo "$S5" | grep -q " 1,1,1,"'
 ok "game window hides home"        'echo "$S5" | grep -q "HEADLESS-1 1 2 "'
 ok "a game keeps the pad"          '[ "$(mstate)" = "mouse false" ]'
+hh_win app3
+ok "back to an app: mouse again"   '[ "$(mstate)" = "mouse true" ]'
+hh_win rocks.shy.VacuumTube
+ok "YouTube's TV app keeps the pad" '[ "$(mstate)" = "mouse false" ]'
 ok "still alive"                   'hh_alive'
 ok "no QML errors at the end"      '[ -z "$(hh_log)" ]'
 [ $fails -eq 0 ] || { hh_log; sed "s/\x1b\[[0-9;]*m//g" "$HH_W/qs.log" | grep -v svg | tail -12; }

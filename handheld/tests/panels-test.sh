@@ -64,6 +64,9 @@ ok "Delete removes the bind"            '! binds | grep -q "^home+b" && binds | 
 
 press r1 a a;                            sleep 0.3
 ok "Steam autostart toggles"            'json | grep -q "\"steamAutostart\": *true"'
+press down down a;                       sleep 3; hh_shot tvapps >/dev/null
+ok "TV apps install from Flathub, per user" 'hh_stublog | grep -q "flatpak install --user --noninteractive flathub rocks.shy.VacuumTube"'
+ok "Netflix lands in the library"       'grep "glue-handheld-apps:" "$HH_W/qs.log" | tail -1 | grep -q "Netflix.*Twitch\|Twitch.*Netflix"'
 press b r1 a left;                       sleep 0.3
 ok "display brightness slider"          '[ "$(stubs "brightnessctl -q set 60%")" = 1 ]'
 press b r1 r1;                           sleep 1; hh_shot network >/dev/null

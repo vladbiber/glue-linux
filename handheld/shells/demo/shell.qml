@@ -9,6 +9,8 @@ ShellRoot {
     // tests/panels-test.sh reads this from qs.log
     readonly property string benchState: "front " + Session.front + " settings " + Session.settings + " mouse " + Pad.mouse
     onBenchStateChanged: console.log("glue-handheld: " + benchState)
+    readonly property string benchApps: Apps.desktop.map(a => a.name).join(",")
+    onBenchAppsChanged: console.log("glue-handheld-apps: " + benchApps)
 
     PanelWindow {
         id: home

@@ -58,9 +58,11 @@ Singleton {
     // apps without pad support: while one is in front the stick moves the pointer and A clicks
     readonly property bool appMouse: front === "" && Windows.active !== null && Settings.data.appMouse && !padApp(Windows.active.appId)
     onAppMouseChanged: Pad.send("mouse " + (appMouse ? 1 : 0))
+    // games, and apps that read the pad themselves (YouTube's TV interface, Kodi)
     function padApp(appId) {
         const e = DesktopEntries.heuristicLookup(appId || "");
-        return /^(steam|gamescope|retroarch|org\.vinegarhq\.sober|cs2)/i.test(appId || "") || (e?.categories ?? []).indexOf("Game") >= 0;
+        const own = /^(steam|gamescope|retroarch|org\.vinegarhq\.sober|cs2|kodi|tv\.kodi|vacuumtube|rocks\.shy\.vacuumtube)/i;
+        return own.test(appId || "") || own.test(e?.id ?? "") || (e?.categories ?? []).indexOf("Game") >= 0;
     }
 
     Connections {

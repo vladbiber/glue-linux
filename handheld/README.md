@@ -9,6 +9,7 @@ qml/        GlueHandheld: the QML module every desktop is built on
 shells/     the desktops (Quickshell configs): home, five, four, wave; demo is the bench's
 session/    gluewc config and the login screen's session entries
 bin/        on PATH: session scripts, glue-handheld-steam (the Steam library as JSON)
+            glue-handheld-tvapps (Settings > Apps > TV apps: Flathub per user, sites as Chrome apps)
 libexec/    /usr/lib/glue-handheld/bin: steamos-session-select, hhd-run
 tests/      headless bench (harness.sh), tests, preview.sh
 ```

@@ -15,6 +15,7 @@ optdepends=('greetd: the console-style login screen'
             'gamescope: Steam Gaming Mode session'
             'gluewin: Windows-style session with the controller as mouse'
             'foot: terminal used by the desktops when no other is installed'
+            'flatpak: TV apps (YouTube, Netflix, Stremio, Spotify, Kodi) from Settings'
             'hhd: controllers and TDP on the ROG Ally, Legion Go and GPD handhelds')
 backup=('etc/glue-pad/binds.conf')
 install=glue-handheld.install

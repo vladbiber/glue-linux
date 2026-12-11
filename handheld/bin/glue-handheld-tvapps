@@ -1,0 +1,34 @@
+#!/bin/sh
+# TV apps from Flathub, for this user only (no root): YouTube's TV interface (VacuumTube),
+# Stremio, Spotify, Kodi, and streaming sites as full-screen Chrome apps.
+# A site's desktop file is named after its window's app id, so the desktops find the open window.
+set -u
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
+for a in rocks.shy.VacuumTube com.google.Chrome com.stremio.Stremio com.spotify.Client tv.kodi.Kodi; do
+	flatpak info "$a" >/dev/null 2>&1 && continue
+	echo "installing $a"
+	flatpak install --user --noninteractive flathub "$a" || exit 1
+done
+mkdir -p "$data/applications" "$data/icons/hicolor/256x256/apps"
+web() { # name, host, domain for the icon
+	icon=glue-tv-$(echo "$2" | tr . -)
+	png=$data/icons/hicolor/256x256/apps/$icon.png
+	[ -s "$png" ] || curl -fsSL -m 20 -o "$png" "https://www.google.com/s2/favicons?domain=$3&sz=256" || rm -f "$png"
+	[ -s "$png" ] || icon=applications-multimedia
+	cat > "$data/applications/chrome-$2__-Default.desktop" <<-ENTRY
+	[Desktop Entry]
+	Type=Application
+	Name=$1
+	Exec=flatpak run com.google.Chrome --app=https://$2/ --start-fullscreen
+	Icon=$icon
+	Categories=AudioVideo;Video;
+	StartupWMClass=chrome-$2__-Default
+	ENTRY
+}
+web Netflix www.netflix.com netflix.com
+web Disney+ www.disneyplus.com disneyplus.com
+web "Prime Video" www.primevideo.com primevideo.com
+web "HBO Max" play.hbomax.com hbomax.com
+web Twitch www.twitch.tv twitch.tv
+echo done

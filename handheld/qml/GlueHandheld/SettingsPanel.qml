@@ -14,7 +14,7 @@ PanelWindow {
 
     readonly property var sections: [
         { id: "wallpaper", name: "Wallpaper" }, { id: "controller", name: "Controller" },
-        { id: "steam", name: "Steam" }, { id: "display", name: "Display" }, { id: "sound", name: "Sound" },
+        { id: "steam", name: "Apps" }, { id: "display", name: "Display" }, { id: "sound", name: "Sound" },
         { id: "network", name: "Network" }, { id: "bluetooth", name: "Bluetooth" }, { id: "power", name: "Power" },
         { id: "about", name: "About" }
     ]
@@ -599,6 +599,14 @@ PanelWindow {
                 detail: Apps.games.length + (Apps.games.length === 1 ? " game" : " games")
                 hint: "Rescan"
                 onActivated: Apps.refreshSteam()
+            }
+            PanelItem {
+                text: "TV apps"
+                detail: Apps.tvState === "installing" ? "Installing, this takes a few minutes"
+                    : Apps.tvState === "failed" ? "Could not install, check the network"
+                    : Apps.tvInstalled ? "Installed" : "YouTube, Netflix, Disney+, Prime Video, HBO Max, Twitch, Stremio, Spotify, Kodi"
+                hint: Apps.tvState === "installing" ? "" : Apps.tvInstalled ? "Reinstall" : "Install"
+                onActivated: Apps.installTv()
             }
         }
     }

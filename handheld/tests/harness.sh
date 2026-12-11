@@ -73,7 +73,7 @@ hh_fakeapps() {
 # power or a real Steam; every call is logged to $W/stubs.log
 hh_stubs() {
 	mkdir -p "$1/bin"
-	for t in wpctl brightnessctl nmcli loginctl systemctl poweroff reboot shutdown rfkill bluetoothctl pactl; do
+	for t in wpctl brightnessctl nmcli loginctl systemctl poweroff reboot shutdown rfkill bluetoothctl pactl flatpak curl; do
 		cat > "$1/bin/$t" <<-STUB
 		#!/bin/sh
 		echo "$t \$*" >> "$1/stubs.log"
@@ -82,6 +82,7 @@ hh_stubs() {
 		nmcli*general*) echo connected; echo "yes:72:Bench Wifi";;
 		nmcli*SECURITY*) printf 'yes:72:WPA2:Bench Wifi\nno:58:WPA2:Cafe Corner\nno:31::Library Guest\n';;
 		nmcli*"connection show"*) echo "Bench Wifi:802-11-wireless";;
+		"flatpak info"*) exit 1;;
 		esac
 		exit 0
 		STUB
