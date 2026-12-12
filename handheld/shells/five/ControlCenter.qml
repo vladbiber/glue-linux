@@ -30,7 +30,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "glue-five-control"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // the keyboard drives it too, but only while it is in front
+    WlrLayershell.keyboardFocus: Session.front === "quickmenu" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onVisibleChanged: if (visible) {
         row = apps.length ? 0 : 1;
@@ -112,6 +113,8 @@ PanelWindow {
     TapHandler { onTapped: cc.close() }
     Rectangle {
         anchors.fill: parent
+        focus: true
+        Keys.onPressed: e => e.accepted = Pad.key(e)
         gradient: Gradient {
             GradientStop { position: 0; color: "#33000000" }
             GradientStop { position: 0.3; color: "#59000000" }

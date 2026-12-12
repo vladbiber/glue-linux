@@ -76,6 +76,9 @@ ok "the game window hides home"      'echo "$S1" | grep -q "HEADLESS-1 1 2 "'
 hh_pad qam;                           sleep 0.4; hh_shot "$tag-control" >/dev/null
 hh_pad right; hh_pad a;               sleep 0.5; S2=$(hh_status)
 ok "control center switches apps"    'echo "$S2" | grep -q "HEADLESS-1 1 1 "'
+hh_pad raw K 125 1; hh_pad raw K 59 1; hh_pad raw K 59 0; hh_pad raw K 125 0; sleep 0.3; F1=$(get front)
+WAYLAND_DISPLAY=$HH_SOCK wtype -k Escape; sleep 0.3
+ok "keyboard: Super+F1 opens it, Esc closes" '[ "$F1" = quickmenu ] && [ -z "$(get front)" ]'
 hh_pad qam; hh_pad down; hh_pad right; hh_pad right; hh_pad a; hh_pad right; sleep 0.3
 hh_shot "$tag-brightness" >/dev/null
 ok "brightness card sets brightness" 'hh_stublog | grep -q "brightnessctl -q set"'
