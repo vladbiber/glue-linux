@@ -38,14 +38,20 @@ Singleton {
             proc.write(line + "\n");
     }
 
+    // a pad or a remote is driving: gluewc hides the pointer until the mouse moves
+    function hideCursor() {
+        if (!mouse)
+            Hyprland.dispatch("hidecursor");
+    }
+    Component.onCompleted: hideCursor()
+
     function handle(line) {
         front = Session.front;
         const sp = line.indexOf(" ");
         const cmd = sp < 0 ? line : line.slice(0, sp);
         const arg = sp < 0 ? "" : line.slice(sp + 1);
-        // the pad is driving: gluewc hides the pointer until the mouse moves
-        if (!root.mouse && (cmd === "nav" || cmd === "press" || cmd === "home"))
-            Hyprland.dispatch("hidecursor");
+        if (cmd === "nav" || cmd === "press" || cmd === "home")
+            hideCursor();
         switch (cmd) {
         case "nav": root.nav(arg); break;
         case "press": root.pressed(arg); break;
@@ -71,6 +77,7 @@ Singleton {
         if ((event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down)) || event.modifiers & Qt.MetaModifier)
             return true;
         front = Session.front;
+        hideCursor();
         switch (event.key) {
         case Qt.Key_Up: nav("up"); return true;
         case Qt.Key_Down: nav("down"); return true;

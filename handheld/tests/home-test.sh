@@ -82,6 +82,11 @@ if [ "${HH_APPS:-0}" -ge 100 ]; then
 	hh_pad b
 fi
 
+# an app that ignores the close request goes after 3 s; Home stays in front, the app is the dock's last
+hh_win stuck; P=${HH_PIDS##* }; kill -STOP "$P"
+for _ in 1 2 3; do hh_pad down; done; for _ in 1 2 3 4; do hh_pad right; done; hh_pad x; sleep 4
+ok "X kills an app that ignores it"   '! ps -o stat= -p "$P" | grep -qv Z'
+
 # a Sony pad: the play button and hints switch to the PlayStation symbols; last, as its Y and X codes swap
 band() { python3 -c 'import sys, hashlib; from PIL import Image; im = Image.open(sys.argv[1]); print(hashlib.md5(im.crop((0, im.height * 55 // 100, im.width, im.height)).tobytes()).hexdigest())' "$HH_OUT/$1.png"; }
 hh_shot home-xbox >/dev/null; hh_pad raw v 054c; sleep 0.5; hh_shot home-ps >/dev/null

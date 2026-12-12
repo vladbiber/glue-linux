@@ -46,9 +46,27 @@ Singleton {
         else
             t.activate();
     }
+    // like a console's Close: an app still there 3 s later is killed, unless it
+    // opened another window (a "save changes?" dialog) to answer
+    property var _closing: []
     function close(t) {
-        if (t)
-            t.close();
+        if (!t)
+            return;
+        const h = Hyprland.toplevels.values.find(x => x.wayland === t);
+        if (h)
+            _closing.push({ h: h, app: t.appId, n: list.filter(x => x.appId === t.appId).length });
+        t.close();
+        closeTimer.restart();
+    }
+    Timer {
+        id: closeTimer
+        interval: 3000
+        onTriggered: {
+            for (const c of root._closing)
+                if (c.h.wayland && root.list.indexOf(c.h.wayland) >= 0 && root.list.filter(x => x.appId === c.app).length <= c.n)
+                    Hyprland.dispatch("killwindow address:0x" + String(c.h.address).replace(/^0x/, ""));
+            root._closing = [];
+        }
     }
     // the app before the current one: two quick taps flip between two apps
     function previous() {

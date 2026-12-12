@@ -18,4 +18,5 @@ export GLUEWC_CONFIG=$cfg QT_QPA_PLATFORM=wayland
 export GLUE_PAD_ARGS=${GLUE_PAD_ARGS:--c /dev/null}
 export QML_IMPORT_PATH="$(dirname "$here")/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 # qs exits after start_session; gluewc then quits so the session gets the seat
-exec gluewc -s "qs -p '$here/greeter.qml'; gluewc-msg quit"
+# the signature lets Pad hide the pointer while keys and the pad drive
+exec gluewc -s "HYPRLAND_INSTANCE_SIGNATURE=gluewc-\$WAYLAND_DISPLAY qs -p '$here/greeter.qml'; gluewc-msg quit"

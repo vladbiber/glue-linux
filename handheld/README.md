@@ -88,7 +88,8 @@ Steam `art` has file paths `portrait` (600x900), `header` (460x215), `hero`
 ### Windows (singleton)
 `list` (open toplevels: `appId`, `title`, `activated`), `count`, `active`,
 `recent` (most recently used first), `activate(t)`, `close(t)`, `previous()`,
-`cycle(step)`, `forApp(appId)`, signal `opened(t)`.
+`cycle(step)`, `forApp(appId)`, signal `opened(t)`. `close(t)` kills an app
+still open 3 s later, unless it answered with another window (a "save?" dialog).
 
 ### Sys (singleton)
 `time`, `now`, `hasBattery`, `battery`, `charging`, `volume`, `muted`,
