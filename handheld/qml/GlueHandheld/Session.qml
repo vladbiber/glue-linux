@@ -57,8 +57,22 @@ Singleton {
     Binding { target: Pad; property: "grab"; value: root.front !== "" }
 
     // apps without pad support: while one is in front the stick moves the pointer and A clicks
-    readonly property bool appMouse: front === "" && Windows.active !== null && Settings.data.appMouse && !padApp(Windows.active.appId)
+    readonly property bool appMouse: front === "" && Windows.active !== null && mouseFor(Windows.active.appId)
     onAppMouseChanged: Pad.send("mouse " + (appMouse ? 1 : 0))
+    function mouseFor(appId) {
+        return Settings.data.mouseApps[appId || ""] ?? (Settings.data.appMouse && !padApp(appId));
+    }
+    // a mouse toggle made over an app sticks for that app
+    function keepMouse(on) {
+        const id = Windows.active?.appId;
+        if (!id || homeShown)
+            return;
+        const m = Object.assign({}, Settings.data.mouseApps);
+        delete m[id];
+        if (on !== (Settings.data.appMouse && !padApp(id)))
+            m[id] = on;
+        Settings.data.mouseApps = m;
+    }
     // games, and apps that read the pad themselves (YouTube's TV interface, Kodi)
     function padApp(appId) {
         const e = DesktopEntries.heuristicLookup(appId || "");
@@ -94,6 +108,8 @@ Singleton {
         function onAction(name) {
             if (name === "quickmenu")
                 root.quickMenu = !root.quickMenu;
+            else if (name === "mouse")
+                root.keepMouse(Pad.mouse);
             else if (name === "keyboard")
                 root.keyboard = !root.keyboard;
             else if (name === "home")

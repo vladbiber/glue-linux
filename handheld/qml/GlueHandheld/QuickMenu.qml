@@ -172,6 +172,7 @@ PanelWindow {
                         // in mouse mode the pad drives the pointer, so the menu gets out of the way
                         if (!Pad.mouse)
                             Session.quickMenu = false;
+                        Session.keepMouse(!Pad.mouse);
                         Pad.send("mouse " + (Pad.mouse ? 0 : 1));
                     }
                 }

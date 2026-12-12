@@ -12,4 +12,6 @@ user="${XDG_CONFIG_HOME:-$HOME/.config}/glue-handheld/gluewc.conf"
 	[ -r "$user" ] && cat "$user"
 } > "$cfg"
 export GLUEWC_CONFIG="$cfg"
+# NVIDIA: scanning a client buffer straight out can flicker; compose every frame
+[ -d /sys/module/nvidia_drm ] && export WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
 exec gluewc-session -s "glue-handheld-shell $shell"

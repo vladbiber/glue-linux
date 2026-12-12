@@ -59,7 +59,7 @@ ok "Home+L1 is refused"                 '! binds | grep -q "^home+l1"'
 press a;                                 hh_pad combo home b; sleep 0.4
 down 10; press a;                        sleep 0.5; press a right a; sleep 0.4; hh_shot bind-custom >/dev/null; press start; sleep 0.5
 ok "custom command typed on the OSK"    'binds | grep -qx "home+b = qw"'
-down 11; press a;                        hh_shot bind-edit >/dev/null; press down a; sleep 0.5
+down 13; press a;                        hh_shot bind-edit >/dev/null; press down a; sleep 0.5
 ok "Delete removes the bind"            '! binds | grep -q "^home+b" && binds | grep -q "^home+a" && binds | head -1 | grep -q "^#"'
 
 press r1 a a;                            sleep 0.3

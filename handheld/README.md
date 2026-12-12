@@ -92,7 +92,8 @@ Steam `art` has file paths `portrait` (600x900), `header` (460x215), `hero`
 ### Settings (singleton)
 `Settings.data`: `wallpaper` (path, "" = the desktop's own background; a chosen
 wallpaper also replaces the game-art backgrounds in Home and Five),
-`steamAutostart`, `pins`, `folders`, `recents`, `accent`, `desktop` (per-desktop
+`steamAutostart`, `pins`, `folders`, `recents`, `accent`, `appMouse`, `mouseApps`
+(app id: mouse mode picked by hand there), `desktop` (per-desktop
 extras keyed by shell name). Assign new values (`pins = [...]`), never mutate.
 
 ### Binds (singleton)

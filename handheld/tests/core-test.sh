@@ -29,6 +29,14 @@ ok "game window hides home"        'echo "$S5" | grep -q "HEADLESS-1 1 2 "'
 ok "a game keeps the pad"          '[ "$(mstate)" = "mouse false" ]'
 hh_win app3
 ok "back to an app: mouse again"   '[ "$(mstate)" = "mouse true" ]'
+hh_pad combo select l3;             sleep 0.3
+ok "Share+L3 turns the mouse off here" '[ "$(mstate)" = "mouse false" ]'
+hh_win app4
+ok "another app still gets the mouse" '[ "$(mstate)" = "mouse true" ]'
+hh_pad home2; sleep 0.5
+ok "back to app3: its pick is kept" '[ "$(mstate)" = "mouse false" ] && grep -q "\"app3\": *false" "$HH_W/home/.config/glue-handheld/settings.json"'
+hh_pad combo select l3;             sleep 0.3
+ok "toggled back to default: forgotten" '[ "$(mstate)" = "mouse true" ] && ! grep -q "app3" "$HH_W/home/.config/glue-handheld/settings.json"'
 hh_win rocks.shy.VacuumTube
 ok "YouTube's TV app keeps the pad" '[ "$(mstate)" = "mouse false" ]'
 bstate() { sed -n 's/.*glue-handheld: \(front .*\) mouse .*/\1/p' "$HH_W/qs.log" | tail -1; }

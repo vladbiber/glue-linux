@@ -183,9 +183,10 @@ runbind(int b)
 		const char *c = binds[i].cmd;
 		if (!(m >> b & 1) || (held & m) != m)
 			continue;
-		if (!strcmp(c, "@mouse"))
+		if (!strcmp(c, "@mouse")) {
 			setmouse(!mouse);
-		else if (*c == '@')
+			out("action mouse");
+		} else if (*c == '@')
 			out("action %s", c + 1);
 		else
 			spawn(c);
