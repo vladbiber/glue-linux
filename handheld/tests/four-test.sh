@@ -82,7 +82,7 @@ hh_stop
 # no Steam: the Games tab is empty
 hh_fakesteam() { :; }
 HH_APPS=300 hh_start four || exit 1
-hh_pad up; hh_pad a; sleep 0.4;          hh_shot four-nogames >/dev/null
+hh_pad up; hh_pad a; sleep 1;            hh_shot four-nogames >/dev/null
 ok "no games: library opens in the Apps grid" 'white four-nogames 394 160 && white four-nogames 92 220'
 hh_pad left; hh_pad up; sleep 0.3;       hh_shot four-empty >/dev/null
 hh_pad right; hh_pad a; sleep 0.3;       hh_shot four-empty2 >/dev/null

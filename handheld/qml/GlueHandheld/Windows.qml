@@ -42,19 +42,22 @@ Singleton {
             return;
         const h = Hyprland.toplevels.values.find(x => x.wayland === t);
         if (h)
-            Hyprland.dispatch("focuswindow address:0x" + String(h.address).replace(/^0x/, ""));
+            Hyprland.dispatch("focuswindow address:0x" + _addr(h));
         else
             t.activate();
     }
-    // like a console's Close: an app still there 3 s later is killed, unless it
-    // opened another window (a "save changes?" dialog) to answer
+    // like a console's Close: an app still there 3 s later is killed, also when it
+    // reopened the same window, unless it opened another one (a "save changes?" dialog)
     property var _closing: []
+    function _addr(h) {
+        return String(h.address).replace(/^0x/, "");
+    }
     function close(t) {
         if (!t)
             return;
         const h = Hyprland.toplevels.values.find(x => x.wayland === t);
         if (h)
-            _closing.push({ h: h, app: t.appId, n: list.filter(x => x.appId === t.appId).length });
+            _closing.push({ addr: _addr(h), app: t.appId, n: list.filter(x => x.appId === t.appId).length });
         t.close();
         closeTimer.restart();
     }
@@ -62,9 +65,11 @@ Singleton {
         id: closeTimer
         interval: 3000
         onTriggered: {
-            for (const c of root._closing)
-                if (c.h.wayland && root.list.indexOf(c.h.wayland) >= 0 && root.list.filter(x => x.appId === c.app).length <= c.n)
-                    Hyprland.dispatch("killwindow address:0x" + String(c.h.address).replace(/^0x/, ""));
+            for (const c of root._closing) {
+                const h = Hyprland.toplevels.values.find(x => root._addr(x) === c.addr);
+                if (h && h.wayland?.appId === c.app && root.list.filter(x => x.appId === c.app).length <= c.n)
+                    Hyprland.dispatch("killwindow address:0x" + c.addr);
+            }
             root._closing = [];
         }
     }
