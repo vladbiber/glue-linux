@@ -118,8 +118,8 @@ PanelWindow {
         gradient: Gradient {
             GradientStop { position: 0; color: "#33000000" }
             GradientStop { position: 0.3; color: "#59000000" }
-            GradientStop { position: 0.62; color: "#e6020309" }
-            GradientStop { position: 1; color: "#fa020309" }
+            GradientStop { position: 0.55; color: "#ff020309" }
+            GradientStop { position: 1; color: "#ff020309" }
         }
     }
     Text {
