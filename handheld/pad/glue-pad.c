@@ -6,6 +6,8 @@
  *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
  *         grab 0|1 | record 0|1
  * stdin:  grab 0|1 | mouse 0|1 | record 0|1
+ * keyboards and remotes: Super and the remote's Home key are the Home button, and
+ *          while it is held the keys of kbbtn() are buttons (Super+PgDn = Home+R1); never grabbed
  * record:  every button, home and the d-pad included, prints press/release and
  *          nothing else happens (no binds, no home logic): for recording binds.
  * binds:  ~/.config/glue-pad/binds.conf, "home+y = command" or "qam = @action" */
@@ -28,7 +30,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAXDEV 16
+#define MAXDEV 32
 #define MAXBIND 48
 #define TAPMS 230	/* a second home press within this is a double tap */
 #define HOLDMS 320
@@ -46,6 +48,7 @@ enum { H_IDLE, H_DOWN, H_WAIT, H_HELD, H_USED };
 
 struct dev {
 	int fd, dpadkeys, rtrig;	/* has BTN_DPAD_*, ABS_Z/RZ are triggers */
+	int kb;			/* a keyboard or remote, not a pad */
 	unsigned short vendor;	/* USB vendor id, 054c is Sony */
 	char path[300];
 	struct input_absinfo abs[ABS_CNT];
@@ -163,6 +166,24 @@ spawn(const char *cmd)
 }
 
 static void
+homestep(int next)
+{
+	if (hstate == H_DOWN)
+		out("home hold");
+	hstate = H_HELD;
+	out("home %s", next ? "next" : "prev");
+}
+
+/* home was part of a combo: no tap when it goes up */
+static void
+homeused(void)
+{
+	if (hstate == H_HELD)
+		out("home release");
+	hstate = H_USED;
+}
+
+static void
 hometap(void)
 {
 	hstate = H_IDLE;
@@ -190,11 +211,8 @@ runbind(int b)
 			out("action %s", c + 1);
 		else
 			spawn(c);
-		if (m >> HOME & 1) {
-			if (hstate == H_HELD)
-				out("home release");
-			hstate = H_USED;
-		}
+		if (m >> HOME & 1)
+			homeused();
 		return 1;
 	}
 	return 0;
@@ -224,10 +242,7 @@ press(int b)
 		return;
 	}
 	if ((b == L1 || b == R1) && (hstate == H_DOWN || hstate == H_HELD)) {
-		if (hstate == H_DOWN)
-			out("home hold");
-		hstate = H_HELD;
-		out("home %s", b == L1 ? "prev" : "next");
+		homestep(b == R1);
 		return;
 	}
 	if (mouse) {
@@ -368,10 +383,49 @@ keybtn(int code)
 	return -1;
 }
 
+/* the keys the desktops map to buttons (Pad.key): with Super held they are Home+button */
+static int
+kbbtn(int code)
+{
+	switch (code) {
+	case KEY_ENTER: case KEY_KPENTER: case KEY_SPACE: case KEY_SELECT: return A;
+	case KEY_ESC: case KEY_BACKSPACE: case KEY_BACK: return B;
+	case KEY_TAB: return Y;
+	case KEY_PAGEUP: return L1;
+	case KEY_PAGEDOWN: return R1;
+	case KEY_COMPOSE: case KEY_MENU: return START;
+	case KEY_F1: return QAM;
+	case KEY_UP: return UP;
+	case KEY_DOWN: return DOWN;
+	case KEY_LEFT: return LEFT;
+	case KEY_RIGHT: return RIGHT;
+	}
+	return -1;
+}
+
+static void
+kbevent(struct dev *d, int code, int val)
+{
+	int b;
+	if (code == KEY_LEFTMETA || code == KEY_RIGHTMETA || code == KEY_HOMEPAGE)
+		set(d, HOME, SRC_KEY, val);
+	else if ((b = kbbtn(code)) >= 0 && (!val || held >> HOME & 1)) {
+		set(d, b, SRC_KEY, val);
+		if (val && hstate == H_DOWN)
+			homeused();	/* letting go of Super after Super+F1 is no Home tap */
+	} else if (val && held >> HOME & 1 && (hstate == H_DOWN || hstate == H_HELD))
+		homeused();	/* Super+Q and the like are shortcuts, not Home */
+}
+
 static void
 event(struct dev *d, int type, int code, int val)
 {
 	int b;
+	if (d->kb) {
+		if (type == EV_KEY && val != 2)
+			kbevent(d, code, val);
+		return;
+	}
 	/* Sony pads report triangle as BTN_NORTH (= BTN_X): make x the left button, as on Xbox pads */
 	if (d->vendor == 0x054c && type == EV_KEY && (code == BTN_NORTH || code == BTN_WEST))
 		code ^= BTN_NORTH ^ BTN_WEST;
@@ -398,14 +452,19 @@ adddev(const char *path)
 		return;
 	ioctl(fd, EVIOCGNAME(sizeof name - 1), name);
 	ioctl(fd, EVIOCGID, &id);
-	if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !BIT(keys, BTN_SOUTH)
-			|| strstr(name, "glue-pad")) {
+	/* a desktop (-m) gets Super from the keyboard itself, Home sends it there */
+	if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || strstr(name, "glue-pad")
+			|| (!BIT(keys, BTN_SOUTH) && (desk || !(BIT(keys, KEY_LEFTMETA) || BIT(keys, KEY_HOMEPAGE))))) {
 		close(fd);
 		return;
 	}
 	d = &devs[ndev++];
 	memset(d, 0, sizeof *d);
 	d->fd = fd;
+	if ((d->kb = !BIT(keys, BTN_SOUTH))) {
+		snprintf(d->path, sizeof d->path, "%s", path);
+		return;
+	}
 	snprintf(d->path, sizeof d->path, "%s", path);
 	d->dpadkeys = BIT(keys, BTN_DPAD_UP);
 	d->vendor = id.vendor;
@@ -428,7 +487,8 @@ deldev(int i)
 		for (s = 1; s <= SRC_TRIG; s <<= 1)
 			set(d, b, s, 0);
 	close(d->fd);
-	out("pad remove %04x", d->vendor);
+	if (!d->kb)
+		out("pad remove %04x", d->vendor);
 	devs[i] = devs[--ndev];
 }
 
@@ -578,7 +638,7 @@ command(char *l)
 	if (!strncmp(l, "grab ", 5)) {
 		grab = atoi(l + 5);
 		for (i = 0; i < ndev; i++)
-			if (!testmode)
+			if (!testmode && !devs[i].kb)
 				ioctl(devs[i].fd, EVIOCGRAB, grab);
 		out("grab %d", grab);
 	} else if (!strncmp(l, "mouse ", 6)) {
@@ -613,10 +673,12 @@ lines(int fd, char *buf, size_t size, size_t *len, void (*fn)(char *))
 	return 1;
 }
 
-/* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes, "v VENDOR" its maker */
+/* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes, "v VENDOR" its maker,
+ * "K CODE VALUE" a keyboard key */
 static void
 testline(char *l)
 {
+	static struct dev kb = { .kb = 1 };
 	int code, val;
 	if (l[0] == 'v') {
 		devs[0].vendor = strtol(l + 1, NULL, 16);
@@ -624,7 +686,7 @@ testline(char *l)
 		return;
 	}
 	if (sscanf(l + 1, "%d %d", &code, &val) == 2)
-		event(&devs[0], l[0] == 'k' ? EV_KEY : EV_ABS, code, val);
+		event(l[0] == 'K' ? &kb : &devs[0], l[0] == 'a' ? EV_ABS : EV_KEY, code, val);
 }
 
 int
@@ -643,7 +705,7 @@ main(int argc, char **argv)
 		else if (opt == 't')
 			test = optarg;
 		else if (opt == 'm')
-			startmouse = 1;
+			startmouse = desk = 1;
 		else {
 			fprintf(stderr, "usage: glue-pad [-m] [-c binds.conf] [-t fifo]\n");
 			return 2;
@@ -683,10 +745,8 @@ main(int argc, char **argv)
 		wdev = inotify_add_watch(ino, "/dev/input", IN_CREATE | IN_ATTRIB);
 		scan();
 	}
-	if (startmouse) {
-		desk = 1;
+	if (startmouse)
 		setmouse(1);
-	}
 	out("ready");
 
 	for (;;) {

@@ -89,6 +89,16 @@ press l1 a down a a;                     sleep 0.3
 ok "restart after the second A"         'grep -q "glue-handheld: power reboot" "$HH_W/qs.log" && state | grep -q "^front home"'
 sleep 10
 ok "no Wi-Fi scans once it is closed"   '[ "$(stubs "SECURITY")" = "$scans" ]'
+
+# a keyboard as the remote: Super+F1 over an app, then arrows and Esc in the menu
+key() { WAYLAND_DISPLAY=$HH_SOCK wtype -k "$1"; sleep 0.3; }
+hh_win kbapp; hh_pad home;               n=$(stubs "brightnessctl -q set 65%")
+hh_pad raw K 125 1; hh_pad raw K 59 1; hh_pad raw K 59 0; hh_pad raw K 125 0; sleep 0.3
+ok "Super+F1 opens the quick menu over an app" 'state | grep -q "^front quickmenu"'
+key Down; key Right
+ok "arrows drive it"                    '[ "$(stubs "brightnessctl -q set 65%")" = $((n+1)) ]'
+key Escape
+ok "Esc gives the app back"             'state | grep -q "^front  .* active kbapp"'
 ok "still alive"                        'hh_alive'
 ok "no QML errors at the end"           '[ -z "$(hh_log)" ]'
 [ $fails -eq 0 ] || { hh_log; hh_stublog | tail -8; }

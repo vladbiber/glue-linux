@@ -66,8 +66,9 @@ Singleton {
     }
 
     // Keys.onPressed: event => event.accepted = Pad.key(event)
+    // keyboards and TV remotes: Super and the remote's Home key go through glue-pad
     function key(event) {
-        if (event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down))
+        if ((event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down)) || event.modifiers & Qt.MetaModifier)
             return true;
         front = Session.front;
         switch (event.key) {
@@ -75,13 +76,13 @@ Singleton {
         case Qt.Key_Down: nav("down"); return true;
         case Qt.Key_Left: nav("left"); return true;
         case Qt.Key_Right: nav("right"); return true;
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: pressed("a"); return true;
-        case Qt.Key_Escape: case Qt.Key_Backspace: pressed("b"); return true;
+        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: case Qt.Key_Select: pressed("a"); return true;
+        case Qt.Key_Escape: case Qt.Key_Backspace: case Qt.Key_Back: pressed("b"); return true;
         case Qt.Key_Tab: pressed("y"); return true;
         case Qt.Key_PageUp: pressed("l1"); return true;
         case Qt.Key_PageDown: pressed("r1"); return true;
-        case Qt.Key_Menu: pressed("start"); return true;
-        case Qt.Key_Home: case Qt.Key_Super_L: case Qt.Key_Meta: home("tap"); return true;
+        case Qt.Key_Menu: case Qt.Key_MenuKB: pressed("start"); return true;
+        case Qt.Key_Home: home("tap"); return true;
         case Qt.Key_F1: action("quickmenu"); return true;
         }
         return false;

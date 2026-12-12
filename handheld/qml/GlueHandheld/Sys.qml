@@ -55,16 +55,26 @@ Singleton {
         brightness = Math.max(0.05, Math.min(1, v));
         Quickshell.execDetached(["brightnessctl", "-q", "set", Math.round(brightness * 100) + "%"]);
     }
+    property string backlight: ""
     Process {
+        id: readBrightness
         running: true
         command: ["brightnessctl", "-m", "-c", "backlight"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const f = text.trim().split(",");
-                if (f.length > 3)
+                if (f.length > 3) {
+                    root.backlight = f[0];
                     root.brightness = parseInt(f[3]) / 100;
+                }
             }
         }
+    }
+    // the brightness keys and pad binds change it behind our back
+    FileView {
+        path: root.backlight ? "/sys/class/backlight/" + root.backlight + "/brightness" : ""
+        watchChanges: true
+        onFileChanged: readBrightness.running = true
     }
 
     property bool online: false

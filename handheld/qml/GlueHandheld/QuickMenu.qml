@@ -23,7 +23,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "glue-quickmenu"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // the keyboard drives it too, but only while it is in front
+    WlrLayershell.keyboardFocus: Session.front === "quickmenu" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onVisibleChanged: if (visible) go("main")
 
@@ -81,6 +82,8 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
+        focus: true
+        Keys.onPressed: e => e.accepted = Pad.key(e)
         color: Theme.panel
         topLeftRadius: Theme.radius * 1.6
         bottomLeftRadius: Theme.radius * 1.6

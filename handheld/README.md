@@ -23,9 +23,16 @@ screen is a full-screen Overlay layer surface, hidden while an app is in front.
 `import GlueHandheld` (QML_IMPORT_PATH points at `qml/`).
 
 ### Pad (singleton)
-The controller, through glue-pad. The keyboard maps onto the same signals with
-`Keys.onPressed: e => e.accepted = Pad.key(e)` (arrows, Enter=a, Esc=b, Tab=y,
-PgUp/PgDn=l1/r1, Menu=start, Home/Super=home tap, F1=quick menu).
+The controller, through glue-pad. A keyboard or TV remote is a remote too: the
+focused panel maps keys onto the same signals with
+`Keys.onPressed: e => e.accepted = Pad.key(e)` (arrows, Enter/Space/Select=a,
+Esc/Backspace/Back=b, Tab=y, PgUp/PgDn=l1/r1, Menu=start, Home=home tap,
+F1=quick menu). Super and the remote's Home key are the Home button everywhere,
+games included: glue-pad reads them (never grabbed) and gluewc keeps them from
+apps. While Super is held those keys are pad buttons, so Super+PgDn steps
+through the apps, Super+F1 opens the quick menu and every Home+ bind works;
+`Pad.key` ignores keys with Super held. Volume, mute and brightness keys work
+in every desktop and show a pop-up (`Osd`).
 
 | member | |
 |---|---|
@@ -106,7 +113,7 @@ back through `recorded(combo)`). Writes are atomic; glue-pad reloads on its own.
 panels draw with these. Each desktop sets them once at start.
 
 ### Shared panels
-Put these in every desktop's ShellRoot: `Osk {}`, `QuickMenu {}`, `SettingsPanel {}`.
+Put these in every desktop's ShellRoot: `Osk {}`, `Osd {}`, `QuickMenu {}` (or a quick menu of its own), `SettingsPanel {}`.
 Settings has wallpaper (`wallpapers/`, our own, made by `make.py`), controller
 binds, Steam, display, sound, network, Bluetooth (pairs controllers), power and about.
 

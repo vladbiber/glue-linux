@@ -20,6 +20,7 @@ sleep 0.2
 k() { echo "k $1 $2" >&4; }
 a() { echo "a $1 $2" >&4; }
 v() { echo "v $1" >&4; }
+K() { echo "K $1 $2" >&4; }
 mark() { sleep "${2:-0.05}"; echo "-- $1" >> "$W/out"; }
 fails=0
 # lines printed between two marks
@@ -44,6 +45,13 @@ k 314 1; k 317 1; k 317 0; k 314 0; sleep 0.1; echo "mouse 0" >&3; mark mousebin
 echo "mouse 1" >&3; sleep 0.1; k 304 1; k 304 0; sleep 0.1; k 316 1; k 316 0; sleep 0.5; echo "mouse 0" >&3; mark mouse 0.15
 echo "home+a = @x" > "$W/binds.conf";   mark reload 0.3
 v 054c; k 307 1; k 307 0; k 308 1; k 308 0; mark sony
+K 125 1; sleep 0.05; K 125 0; sleep 0.4; mark super
+K 125 1; sleep 0.45; K 109 1; K 109 0; K 104 1; K 104 0; K 125 0; mark superhold
+K 125 1; K 16 1; K 16 0; K 125 0; sleep 0.4; mark superq
+K 125 1; K 28 1; K 28 0; K 125 0; sleep 0.4; mark supertab
+K 125 1; K 59 1; K 59 0; K 125 0; sleep 0.4; mark superf1
+K 172 1; K 172 0; sleep 0.08; K 172 1; K 172 0; sleep 0.4; mark remote
+K 30 1; K 30 0; K 105 1; K 105 0; mark keys
 
 ok "ready and binds read"     'grep -qx "binds 4" "$W/out" && grep -qx ready "$W/out"'
 ok "a press and release"      '[ "$(between start press | tr "\n" ,)" = "press a,release a," ]'
@@ -63,6 +71,13 @@ ok "mouse bind toggles, tells the shell" '[ "$(between record mousebind | head -
 ok "mouse mode clicks"        '[ "$(between mousebind mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,home tap,mouse 0," ]'
 ok "binds reload on save"     '[ "$(between mouse reload)" = "binds 1" ]'
 ok "Sony: triangle is y, square x" '[ "$(between reload sony | tr "\n" ,)" = "pad add 054c test,press y,release y,press x,release x," ]'
+ok "Super tap is home tap"    '[ "$(between sony super)" = "home tap" ]'
+ok "Super held + PgDn/PgUp"   '[ "$(between super superhold | tr "\n" ,)" = "home hold,home next,home prev,home release," ]'
+ok "Super+Q is no home"       '[ -z "$(between superhold superq)" ]'
+ok "Super+Enter is the home+a bind" '[ "$(between superq supertab)" = "action x" ]'
+ok "Super+F1 is QAM, no Home tap" '[ "$(between supertab superf1 | tr "\n" ,)" = "press qam,release qam," ]'
+ok "remote Home double"       '[ "$(between superf1 remote)" = "home double" ]'
+ok "other keys stay the app's" '[ -z "$(between remote keys)" ]'
 kill -0 $PID 2>/dev/null; ok "still running" '[ $? -eq 0 ]'
 [ $fails -eq 0 ] && echo "all passed" || { cat "$W/out"; cat "$W/err"; }
 exit $fails

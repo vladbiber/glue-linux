@@ -26,6 +26,7 @@ ShellRoot {
             Home { screen: on.modelData }
             Switcher { screen: on.modelData }
             Osk { screen: on.modelData }
+            Osd { screen: on.modelData }
             QuickMenu { screen: on.modelData }
             SettingsPanel { screen: on.modelData }
         }

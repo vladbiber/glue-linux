@@ -11,6 +11,8 @@ export QML_IMPORT_PATH="$data/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 export HYPRLAND_INSTANCE_SIGNATURE="gluewc-$WAYLAND_DISPLAY"
 log="${XDG_STATE_HOME:-$HOME/.local/state}/glue-handheld.log"
 mkdir -p "${log%/*}"
+# one session per log, the one before kept
+[ -f "$log" ] && mv -f "$log" "$log.old"
 # without the desktop the pad has nowhere to go: restart it, but not in a tight loop
 fails=0
 while :; do
