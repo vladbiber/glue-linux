@@ -1,0 +1,10 @@
+#!/usr/bin/openrc-run
+# glue-padd - hides the controllers from Steam while a Glue console desktop holds them
+description="Glue controller helper"
+command=/usr/lib/glue-handheld/bin/glue-padd
+command_background=yes
+pidfile=/run/glue-padd.pid
+
+depend() {
+    after udev
+}

@@ -10,11 +10,15 @@
  *          while it is held the keys of kbbtn() are buttons (Super+PgDn = Home+R1); never grabbed
  * record:  every button, home and the d-pad included, prints press/release and
  *          nothing else happens (no binds, no home logic): for recording binds.
- * binds:  ~/.config/glue-pad/binds.conf, "home+y = command" or "qam = @action" */
+ * binds:  ~/.config/glue-pad/binds.conf, "home+y = command" or "qam = @action"
+ * -e:     the console desktops: through glue-padd the real pads are hidden from everyone
+ *         else, and apps get a copy of each (same name and ids, rumble passed back) that
+ *         never sends Home and goes to rest while the Glue UI is in front (grab 1) */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
 #include <poll.h>
@@ -26,7 +30,9 @@
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -37,6 +43,7 @@
 #define DELAYMS 380
 #define RATEMS 90
 #define TICKMS 16
+#define NFF 16
 #define BIT(a, n) ((a)[(n) / (8 * sizeof(long))] >> ((n) % (8 * sizeof(long))) & 1)
 
 enum { A, B, X, Y, L1, R1, L2, R2, SELECT, START, HOME, L3, R3, QAM, P1, P2, P3, P4,
@@ -49,11 +56,13 @@ enum { H_IDLE, H_DOWN, H_WAIT, H_HELD, H_USED };
 struct dev {
 	int fd, dpadkeys, rtrig;	/* has BTN_DPAD_*, ABS_Z/RZ are triggers */
 	int kb;			/* a keyboard or remote, not a pad */
+	int clone;		/* -e: the copy apps see, or -1 */
 	unsigned short vendor;	/* USB vendor id, 054c is Sony */
 	char path[300];
 	struct input_absinfo abs[ABS_CNT];
 	unsigned char src[NBTN];
 	float stick[4];
+	signed char ff[NFF];	/* the copy's rumble effect ids -> the pad's */
 };
 
 static struct dev devs[MAXDEV];
@@ -64,7 +73,7 @@ static long hdeadline, repat, mousetick;
 static struct { unsigned mask; char *cmd; } binds[MAXBIND];
 static int nbind;
 static char cfgdir[512], cfgpath[512];
-static int grab, mouse, rec, ufd = -1, testmode;
+static int grab, mouse, rec, ufd = -1, testmode, padd = -1;
 /* -m: a desktop driven as a mouse, where Home is the Super key */
 static int desk;
 static float accx, accy, accs;
@@ -435,25 +444,148 @@ event(struct dev *d, int type, int code, int val)
 		axis(d, code, val);
 }
 
+/* what glue-padd hides: not a uinput device (our copies, Steam's virtual pads) */
+static int
+isreal(const char *path)
+{
+	char sys[320], real[PATH_MAX];
+	snprintf(sys, sizeof sys, "/sys/class/input/%s", strrchr(path, '/') + 1);
+	return realpath(sys, real) && !strstr(real, "/devices/virtual/input/");
+}
+
+/* same name, ids and buttons as the pad (Home too, so game mappings still line up) */
+static int
+mkclone(struct dev *d, const char *name, struct input_id *id, unsigned long *keys, unsigned long *absb)
+{
+	unsigned long ffb[FF_CNT / (8 * sizeof(long)) + 1] = { 0 };
+	struct uinput_setup s = { .id = *id };
+	int c, i, nff = 0;
+
+	if ((c = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC)) < 0)
+		return -1;
+	ioctl(c, UI_SET_EVBIT, EV_KEY);
+	ioctl(c, UI_SET_EVBIT, EV_ABS);
+	for (i = 0; i < KEY_CNT; i++)
+		if (BIT(keys, i))
+			ioctl(c, UI_SET_KEYBIT, i);
+	for (i = 0; i < ABS_CNT; i++)
+		if (BIT(absb, i)) {
+			struct uinput_abs_setup a = { .code = i, .absinfo = d->abs[i] };
+			ioctl(c, UI_SET_ABSBIT, i);
+			ioctl(c, UI_ABS_SETUP, &a);
+		}
+	if (ioctl(d->fd, EVIOCGBIT(EV_FF, sizeof ffb), ffb) > 0 && ioctl(d->fd, EVIOCGEFFECTS, &nff) == 0 && nff > 0) {
+		ioctl(c, UI_SET_EVBIT, EV_FF);
+		for (i = 0; i < FF_CNT; i++)
+			if (BIT(ffb, i))
+				ioctl(c, UI_SET_FFBIT, i);
+		s.ff_effects_max = nff < NFF ? nff : NFF;
+	}
+	snprintf(s.name, sizeof s.name, "%s", name);
+	ioctl(c, UI_SET_PHYS, "glue-pad");
+	if (ioctl(c, UI_DEV_SETUP, &s) < 0 || ioctl(c, UI_DEV_CREATE) < 0) {
+		close(c);
+		return -1;
+	}
+	return c;
+}
+
 static void
-adddev(const char *path)
+cemit(struct dev *d, int type, int code, int val)
+{
+	struct input_event e = { .type = type, .code = code, .value = val };
+	if (write(d->clone, &e, sizeof e) < 0)
+		perror("glue-pad: copy");
+}
+
+/* Glue UI in front: the copy lets go of everything; behind it: back where the pad is */
+static void
+clonegrab(struct dev *d, int on)
+{
+	unsigned long k[KEY_CNT / (8 * sizeof(long)) + 1] = { 0 };
+	struct input_absinfo a;
+	int i, trig;
+
+	if (on && ioctl(d->fd, EVIOCGKEY(sizeof k), k) >= 0)
+		for (i = 0; i < KEY_CNT; i++)
+			if (BIT(k, i))
+				cemit(d, EV_KEY, i, 0);
+	for (i = 0; i < ABS_CNT; i++) {
+		if (d->abs[i].maximum <= d->abs[i].minimum)
+			continue;
+		trig = i == ABS_GAS || i == ABS_BRAKE || i == ABS_HAT2X || i == ABS_HAT2Y
+			|| (d->rtrig && (i == ABS_Z || i == ABS_RZ));
+		if (on)
+			cemit(d, EV_ABS, i, trig ? d->abs[i].minimum : (d->abs[i].minimum + d->abs[i].maximum) / 2);
+		else if (ioctl(d->fd, EVIOCGABS(i), &a) >= 0)
+			cemit(d, EV_ABS, i, a.value);
+	}
+	cemit(d, EV_SYN, SYN_REPORT, 0);
+}
+
+/* a game's rumble on the copy, played on the pad */
+static void
+clonefx(struct dev *d)
+{
+	struct input_event e;
+	while (read(d->clone, &e, sizeof e) == sizeof e) {
+		if (e.type == EV_UINPUT && e.code == UI_FF_UPLOAD) {
+			struct uinput_ff_upload u = { .request_id = e.value };
+			int id;
+			if (ioctl(d->clone, UI_BEGIN_FF_UPLOAD, &u) < 0)
+				continue;
+			id = u.effect.id;
+			u.effect.id = id >= 0 && id < NFF ? d->ff[id] : -1;
+			u.retval = ioctl(d->fd, EVIOCSFF, &u.effect) < 0 ? -errno : 0;
+			if (!u.retval && id >= 0 && id < NFF)
+				d->ff[id] = u.effect.id;
+			ioctl(d->clone, UI_END_FF_UPLOAD, &u);
+		} else if (e.type == EV_UINPUT && e.code == UI_FF_ERASE) {
+			struct uinput_ff_erase x = { .request_id = e.value };
+			if (ioctl(d->clone, UI_BEGIN_FF_ERASE, &x) < 0)
+				continue;
+			if (x.effect_id < NFF && d->ff[x.effect_id] >= 0) {
+				ioctl(d->fd, EVIOCRMFF, d->ff[x.effect_id]);
+				d->ff[x.effect_id] = -1;
+			}
+			x.retval = 0;
+			ioctl(d->clone, UI_END_FF_ERASE, &x);
+		} else if (e.type == EV_FF && (e.code >= NFF || d->ff[e.code] >= 0)) {
+			if (e.code < NFF)
+				e.code = d->ff[e.code];
+			if (write(d->fd, &e, sizeof e) < 0)
+				perror("glue-pad: rumble");
+		}
+	}
+}
+
+static void
+adddev(const char *path, int fd)
 {
 	unsigned long keys[KEY_CNT / (8 * sizeof(long)) + 1] = { 0 };
 	unsigned long absb[ABS_CNT / (8 * sizeof(long)) + 1] = { 0 };
-	char name[128] = "";
+	char name[128] = "", phys[64] = "";
 	struct input_id id = { 0 };
 	struct dev *d;
-	int i, fd;
+	int i;
 
 	for (i = 0; i < ndev; i++)
-		if (!strcmp(devs[i].path, path))
+		if (!strcmp(devs[i].path, path)) {
+			if (fd >= 0)
+				close(fd);
 			return;
-	if (ndev == MAXDEV || (fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
+		}
+	/* read-write for the copy's rumble */
+	if (fd < 0 && (fd = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC)) < 0)
+		fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0)
 		return;
 	ioctl(fd, EVIOCGNAME(sizeof name - 1), name);
+	ioctl(fd, EVIOCGPHYS(sizeof phys - 1), phys);
 	ioctl(fd, EVIOCGID, &id);
 	/* a desktop (-m) gets Super from the keyboard itself, Home sends it there */
-	if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || strstr(name, "glue-pad")
+	if (ndev == MAXDEV || ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || strstr(name, "glue-pad")
+			|| !strcmp(phys, "glue-pad")
 			|| (!BIT(keys, BTN_SOUTH) && (desk || !(BIT(keys, KEY_LEFTMETA) || BIT(keys, KEY_HOMEPAGE))))) {
 		close(fd);
 		return;
@@ -461,6 +593,8 @@ adddev(const char *path)
 	d = &devs[ndev++];
 	memset(d, 0, sizeof *d);
 	d->fd = fd;
+	d->clone = -1;
+	memset(d->ff, -1, sizeof d->ff);
 	if ((d->kb = !BIT(keys, BTN_SOUTH))) {
 		snprintf(d->path, sizeof d->path, "%s", path);
 		return;
@@ -473,8 +607,13 @@ adddev(const char *path)
 		if (BIT(absb, i))
 			ioctl(fd, EVIOCGABS(i), &d->abs[i]);
 	d->rtrig = BIT(absb, ABS_RX);
-	if (grab)
+	/* with a copy the pad stays ours for good, the copy follows grab */
+	if (padd >= 0 && isreal(path) && (d->clone = mkclone(d, name, &id, keys, absb)) >= 0)
 		ioctl(fd, EVIOCGRAB, 1);
+	else if (grab)
+		ioctl(fd, EVIOCGRAB, 1);
+	if (d->clone >= 0 && grab)
+		clonegrab(d, 1);
 	out("pad add %04x %s", id.vendor, name);
 }
 
@@ -487,6 +626,10 @@ deldev(int i)
 		for (s = 1; s <= SRC_TRIG; s <<= 1)
 			set(d, b, s, 0);
 	close(d->fd);
+	if (d->clone >= 0) {
+		ioctl(d->clone, UI_DEV_DESTROY);
+		close(d->clone);
+	}
 	if (!d->kb)
 		out("pad remove %04x", d->vendor);
 	devs[i] = devs[--ndev];
@@ -503,7 +646,7 @@ scan(void)
 	while ((e = readdir(dir)))
 		if (!strncmp(e->d_name, "event", 5)) {
 			snprintf(p, sizeof p, "/dev/input/%s", e->d_name);
-			adddev(p);
+			adddev(p, -1);
 		}
 	closedir(dir);
 }
@@ -638,7 +781,11 @@ command(char *l)
 	if (!strncmp(l, "grab ", 5)) {
 		grab = atoi(l + 5);
 		for (i = 0; i < ndev; i++)
-			if (!testmode && !devs[i].kb)
+			if (testmode || devs[i].kb)
+				continue;
+			else if (devs[i].clone >= 0)
+				clonegrab(&devs[i], grab);
+			else
 				ioctl(devs[i].fd, EVIOCGRAB, grab);
 		out("grab %d", grab);
 	} else if (!strncmp(l, "mouse ", 6)) {
@@ -673,6 +820,49 @@ lines(int fd, char *buf, size_t size, size_t *len, void (*fn)(char *))
 	return 1;
 }
 
+/* -e: glue-padd hides the pads from everyone else and hands new ones over here */
+static int
+paddconnect(void)
+{
+	struct sockaddr_un a = { .sun_family = AF_UNIX, .sun_path = "/run/glue-padd.sock" };
+	struct pollfd p;
+	char b[8] = "";
+	int s = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+
+	if (s >= 0 && connect(s, (struct sockaddr *)&a, sizeof a) == 0) {
+		p = (struct pollfd){ .fd = s, .events = POLLIN };
+		if (poll(&p, 1, 2000) == 1 && recv(s, b, sizeof b - 1, 0) == 3 && !strcmp(b, "ok"))
+			return s;
+	}
+	if (s >= 0)
+		close(s);
+	return -1;
+}
+
+static void
+paddread(void)
+{
+	char p[300], cbuf[CMSG_SPACE(sizeof(int))];
+	struct iovec iov = { p, sizeof p - 1 };
+	struct msghdr m = { .msg_iov = &iov, .msg_iovlen = 1, .msg_control = cbuf, .msg_controllen = sizeof cbuf };
+	struct cmsghdr *c;
+	ssize_t n = recvmsg(padd, &m, MSG_DONTWAIT | MSG_CMSG_CLOEXEC);
+	int fd = -1;
+
+	/* glue-padd is gone and the pads are visible again: the shell starts us over */
+	if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+		exit(1);
+	if (n < 0)
+		return;
+	if ((c = CMSG_FIRSTHDR(&m)) && c->cmsg_type == SCM_RIGHTS)
+		memcpy(&fd, CMSG_DATA(c), sizeof fd);
+	p[n] = 0;
+	if (fd >= 0 && !strncmp(p, "/dev/input/event", 16))
+		adddev(p, fd);
+	else if (fd >= 0)
+		close(fd);
+}
+
 /* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes, "v VENDOR" its maker,
  * "K CODE VALUE" a keyboard key */
 static void
@@ -694,20 +884,22 @@ main(int argc, char **argv)
 {
 	static char inbuf[512], tbuf[512];
 	size_t inlen = 0, tlen = 0;
-	struct pollfd pfd[MAXDEV + 3];
+	struct pollfd pfd[2 * MAXDEV + 3];
 	const char *test = NULL, *home = getenv("HOME"), *xdg = getenv("XDG_CONFIG_HOME");
 	char ibuf[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
-	int opt, i, n, ino, wdev = -1, wcfg = -1, stdin_open = 1, startmouse = 0;
+	int opt, i, n, ino, wdev = -1, wcfg = -1, stdin_open = 1, startmouse = 0, excl = 0;
 
-	while ((opt = getopt(argc, argv, "c:t:m")) != -1) {
+	while ((opt = getopt(argc, argv, "c:t:me")) != -1) {
 		if (opt == 'c')
 			snprintf(cfgpath, sizeof cfgpath, "%s", optarg);
 		else if (opt == 't')
 			test = optarg;
 		else if (opt == 'm')
 			startmouse = desk = 1;
+		else if (opt == 'e')
+			excl = 1;
 		else {
-			fprintf(stderr, "usage: glue-pad [-m] [-c binds.conf] [-t fifo]\n");
+			fprintf(stderr, "usage: glue-pad [-m] [-e] [-c binds.conf] [-t fifo]\n");
 			return 2;
 		}
 	}
@@ -730,6 +922,7 @@ main(int argc, char **argv)
 		testmode = 1;
 		ndev = 1;
 		devs[0].fd = open(test, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+		devs[0].clone = -1;
 		devs[0].rtrig = 1;
 		for (i = 0; i < ABS_CNT; i++) {
 			devs[0].abs[i].minimum = i == ABS_Z || i == ABS_RZ ? 0 : -32768;
@@ -743,6 +936,8 @@ main(int argc, char **argv)
 		}
 	} else {
 		wdev = inotify_add_watch(ino, "/dev/input", IN_CREATE | IN_ATTRIB);
+		if (excl)
+			padd = paddconnect();
 		scan();
 	}
 	if (startmouse)
@@ -752,11 +947,16 @@ main(int argc, char **argv)
 	for (;;) {
 		pfd[0] = (struct pollfd){ .fd = stdin_open ? 0 : -1, .events = POLLIN };
 		pfd[1] = (struct pollfd){ .fd = ino, .events = POLLIN };
-		for (i = 0; i < ndev; i++)
-			pfd[2 + i] = (struct pollfd){ .fd = devs[i].fd, .events = POLLIN };
+		pfd[2] = (struct pollfd){ .fd = padd, .events = POLLIN };
+		for (i = 0; i < ndev; i++) {
+			pfd[3 + 2 * i] = (struct pollfd){ .fd = devs[i].fd, .events = POLLIN };
+			pfd[4 + 2 * i] = (struct pollfd){ .fd = devs[i].clone, .events = POLLIN };
+		}
 		n = ndev;
-		if (poll(pfd, 2 + n, timeout()) < 0 && errno != EINTR)
+		if (poll(pfd, 3 + 2 * n, timeout()) < 0 && errno != EINTR)
 			return 1;
+		if (pfd[2].revents)
+			paddread();
 		if (pfd[0].revents && !lines(0, inbuf, sizeof inbuf, &inlen, command))
 			stdin_open = 0;
 		if (pfd[1].revents & POLLIN) {
@@ -767,7 +967,7 @@ main(int argc, char **argv)
 				char path[300];
 				if (e->wd == wdev && e->len && !strncmp(e->name, "event", 5)) {
 					snprintf(path, sizeof path, "/dev/input/%s", e->name);
-					adddev(path);
+					adddev(path, -1);
 				} else if (e->wd == wcfg && e->len && !strcmp(e->name, strrchr(cfgpath, '/') + 1)) {
 					loadbinds();
 				}
@@ -778,7 +978,10 @@ main(int argc, char **argv)
 			struct input_event ev[64];
 			ssize_t r;
 			int k;
-			if (!pfd[2 + i].revents)
+			/* before the read, which may drop the pad */
+			if (pfd[4 + 2 * i].revents)
+				clonefx(&devs[i]);
+			if (!pfd[3 + 2 * i].revents)
 				continue;
 			if (testmode) {
 				lines(devs[i].fd, tbuf, sizeof tbuf, &tlen, testline);
@@ -791,6 +994,14 @@ main(int argc, char **argv)
 			}
 			for (k = 0; r > 0 && k < (int)(r / sizeof *ev); k++)
 				event(&devs[i], ev[k].type, ev[k].code, ev[k].value);
+			if (devs[i].clone >= 0 && !grab && r > 0) {
+				int m = 0;
+				for (k = 0; k < (int)(r / sizeof *ev); k++)
+					if (ev[k].type != EV_KEY || ev[k].code != BTN_MODE)
+						ev[m++] = ev[k];
+				if (write(devs[i].clone, ev, m * sizeof *ev) < 0)
+					perror("glue-pad: copy");
+			}
 		}
 		tick();
 	}

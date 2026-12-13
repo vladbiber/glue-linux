@@ -5,8 +5,18 @@ data=${GLUE_HANDHELD_DATA:-/usr/share/glue-handheld}
 settings="${XDG_CONFIG_HOME:-$HOME/.config}/glue-handheld/settings.json"
 if grep -Eq '"steamAutostart"[[:space:]]*:[[:space:]]*true' "$settings" 2>/dev/null &&
 	command -v steam >/dev/null; then
-	steam -silent >/dev/null 2>&1 &
+	# once glue-padd hides the controllers: hidraw Steam opened before stays open, Home included
+	(
+		i=0
+		while [ -S /run/glue-padd.sock ] && [ ! -e /run/udev/rules.d/72-glue-padd.rules ] && [ $i -lt 20 ]; do
+			sleep 0.5
+			i=$((i + 1))
+		done
+		exec steam -silent
+	) >/dev/null 2>&1 &
 fi
+# the console desktops keep Home from Steam and games (glue-pad -e, glue-padd)
+export GLUE_PAD_ARGS="${GLUE_PAD_ARGS:--e}"
 export QML_IMPORT_PATH="$data/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 export HYPRLAND_INSTANCE_SIGNATURE="gluewc-$WAYLAND_DISPLAY"
 log="${XDG_STATE_HOME:-$HOME/.local/state}/glue-handheld.log"

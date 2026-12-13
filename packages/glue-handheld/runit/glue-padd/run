@@ -1,0 +1,3 @@
+#!/bin/sh
+# glue-padd - hides the controllers from Steam while a Glue console desktop holds them
+exec /usr/lib/glue-handheld/bin/glue-padd 2>&1

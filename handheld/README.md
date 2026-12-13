@@ -55,6 +55,15 @@ only while `Session.front` is yours: gluewc gives it to the oldest layer that wa
 RetroArch, Sober, cs2) gets mouse mode, unless Settings turns it off. Home stays
 Home in mouse mode; only `glue-pad -m` (a desktop) sends Super.
 
+The console desktops (Glue Home, Four, Five, Wave) run `glue-pad -e`: it asks
+the root service `glue-padd` for the controllers, which udev then hides from
+everyone else (event nodes and the Sony, Nintendo, Steam and Xbox hidraw), and
+gives games a copy of each pad without Home. Rumble goes through the copy. When
+glue-pad exits the controllers are visible again. Steam's autostart waits for
+the hiding, so Steam never holds the hidraw and never sees Home. Without the
+service glue-pad works as before. Gaming Mode, gluewin and the login screen
+leave the controllers alone.
+
 | member | |
 |---|---|
 | `homeShown` | show the home screen while true |
@@ -150,9 +159,9 @@ whole chain on the bench.
 
 `packages/glue-handheld` packages this tree: glue-pad, the desktops, sessions,
 the login screen (with sysusers/tmpfiles entries: `greeter` in `input`, its
-state dir), wallpapers, the uinput rule (group `input`, `uaccess`) and an `hhd` service for dinit,
-runit and OpenRC (hhd ships only systemd units; it idles on the Deck, where
-Steam owns the controller).
+state dir), wallpapers, the uinput rule (group `input`, `uaccess`), and `hhd`
+and `glue-padd` services for dinit, runit and OpenRC (hhd ships only systemd
+units; it idles on the Deck, where Steam owns the controller).
 
 `GLUE_EDITION=handheld ./build.sh` builds the handheld ISO
 (`out/*-handheld.iso`): Steam from `[lib32]`, gamescope, hhd, the Deck's
@@ -165,8 +174,9 @@ kernel (`linux-cachyos-deckify`).
 Not done yet: touch was written but never driven (the bench has none), real
 greetd/PAM, the Deck's speaker EQ (Valve's filter-chain, `steamdeck-dsp`
 profiles are installed but not wired into PipeWire), and a test on real
-hardware. On the Deck, Steam opening hidraw can take the gamepad away from
-glue-pad while Steam runs in the background.
+hardware. In the console desktops Steam sees the copy, not the pad, so the
+gyro, touchpad and light bar are gone in Steam there; the Deck's own controller
+through the copy is untested.
 
 ## Bench
 

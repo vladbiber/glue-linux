@@ -29,7 +29,7 @@ prepare() {
 
 build() {
     # -B: never package a binary built on the host
-    make -B -C "$srcdir/handheld/pad" glue-pad
+    make -B -C "$srcdir/handheld/pad" glue-pad glue-padd
 }
 
 check() {
@@ -63,4 +63,7 @@ package() {
     install -Dm644 "$startdir/dinit.d/hhd" "$pkgdir/etc/dinit.d/hhd"
     install -Dm755 "$startdir/runit/hhd/run" "$pkgdir/etc/runit/sv/hhd/run"
     install -Dm755 "$startdir/openrc/hhd" "$pkgdir/etc/init.d/hhd"
+    install -Dm644 "$startdir/dinit.d/glue-padd" "$pkgdir/etc/dinit.d/glue-padd"
+    install -Dm755 "$startdir/runit/glue-padd/run" "$pkgdir/etc/runit/sv/glue-padd/run"
+    install -Dm755 "$startdir/openrc/glue-padd" "$pkgdir/etc/init.d/glue-padd"
 }

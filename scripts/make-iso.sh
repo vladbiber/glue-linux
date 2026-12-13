@@ -148,13 +148,14 @@ cp -r "$ROOT/iso-profile/glue" "$PROFILES/glue"
 if [ "${GLUE_EDITION:-}" = handheld ]; then
     # handheld edition: Steam + device support, the console-style live desktop, hhd running
     sed -i "/^    - glue-branding\$/r $ROOT/iso-profile/handheld/packages" "$PROFILES/glue/profile.yaml"
-    sed -i 's/^    - NetworkManager$/&\n    - hhd/' "$PROFILES/glue/profile.yaml"
+    sed -i 's/^    - NetworkManager$/&\n    - hhd\n    - glue-padd/' "$PROFILES/glue/profile.yaml"
     cp -a "$ROOT/iso-profile/handheld/root-overlay/." "$PROFILES/glue/root-overlay/"
     # the live user drives uinput (the pad's mouse mode); artools hardcodes the groups
     sed -i 's/local -r grps="users,/&input,/' /usr/share/artools/lib/iso/config.sh
     grep -q 'grps="users,input,' /usr/share/artools/lib/iso/config.sh &&
         grep -q '^    - glue-handheld$' "$PROFILES/glue/profile.yaml" &&
-        grep -q '^    - hhd$' "$PROFILES/glue/profile.yaml" || {
+        grep -q '^    - hhd$' "$PROFILES/glue/profile.yaml" &&
+        grep -q '^    - glue-padd$' "$PROFILES/glue/profile.yaml" || {
         echo "!! could not apply the handheld edition to the profile" >&2; exit 1; }
 fi
 

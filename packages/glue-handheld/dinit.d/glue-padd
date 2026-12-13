@@ -1,0 +1,5 @@
+# glue-padd - hides the controllers from Steam while a Glue console desktop holds them
+type = process
+command = /usr/lib/glue-handheld/bin/glue-padd
+restart = true
+waits-for = udevd
