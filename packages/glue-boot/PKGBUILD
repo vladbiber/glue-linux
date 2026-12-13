@@ -1,7 +1,7 @@
 # Maintainer: Glue Linux
 pkgname=glue-boot
 pkgver=1
-pkgrel=10
+pkgrel=11
 pkgdesc="Glue Linux boot menu maintenance: regenerates /boot/limine.conf from /etc/glue/boot.conf and redeploys Limine on kernel and bootloader updates"
 arch=('any')
 url="https://github.com/vladbiber/glue-linux"
@@ -11,13 +11,15 @@ license=('GPL-3.0-or-later')
 depends=('limine' 'util-linux' 'coreutils' 'python' 'dosfstools')
 optdepends=('efibootmgr: register Glue Linux in the UEFI boot menu'
             'os-prober: find Windows on BIOS installs and other disks'
-            'sbctl: Secure Boot (glue-secureboot)')
+            'sbctl: Secure Boot (glue-secureboot)'
+            'sbsigntools: Fortnite boot (glue-eac)')
 install=glue-boot.install
 source=('glue-boot-update'
         'glue-boot-detect'
         'glue-secureboot'
+        'glue-eac'
         '95-glue-boot-update.hook')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
     # drop-in Limine entries for other operating systems (installer)
@@ -26,6 +28,7 @@ package() {
     # other OSes after the install: the installer's own detection code
     install -Dm755 "$srcdir/glue-boot-detect" "$pkgdir/usr/bin/glue-boot-detect"
     install -Dm755 "$srcdir/glue-secureboot" "$pkgdir/usr/bin/glue-secureboot"
+    install -Dm755 "$srcdir/glue-eac" "$pkgdir/usr/bin/glue-eac"
     local lib="$pkgdir/usr/lib/glue-boot/glue_installer"
     install -d "$lib"
     : > "$lib/__init__.py"

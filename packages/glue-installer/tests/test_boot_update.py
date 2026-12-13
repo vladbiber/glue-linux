@@ -108,6 +108,13 @@ class TestParity(BootUpdateCase):
         self.assertNotIn("initramfs-linux-lts-fallback.img", r.stdout)
         self.assertEqual(r.stdout.count("/Glue Linux"), 3)
 
+    def test_eac_kernel_is_not_in_the_menu(self):
+        self.kernel("linux-cachyos-eac", fallback=False)
+        self.conf(_PLAIN)
+        r = _run(self.root, "--print")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, limine_conf(_PLAIN, _ROOT_UUID))
+
     def test_missing_primary_falls_back_to_first_with_warning(self):
         self.conf(BootSpec("linux-gone"))
         r = _run(self.root, "--print")

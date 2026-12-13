@@ -1,0 +1,288 @@
+#!/bin/bash
+# glue-eac - a separate boot for Easy Anti-Cheat Linux v2 (Fortnite), after
+# CachyOS's eac-setup (https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+#
+#   glue-eac [-y]     set up, or repair: EAC kernel, signed systemd-boot, firmware entry
+#   glue-eac boot     reboot into the EAC boot once
+#   glue-eac status   CachyOS's eac-status
+#   glue-eac remove   undo the setup (the CachyOS EAC CA stays in db)
+#
+# Limine stays the default boot. EAC only accepts a kernel signed by a key it
+# knows, so the EAC boot is CachyOS's linux-cachyos-eac, started by CachyOS's
+# signed systemd-boot from its own firmware entry. glue-boot-update leaves that
+# kernel out of the Limine menu. Needs Glue's Secure Boot (glue-secureboot):
+# its KEK adds the CachyOS EAC CA to db.
+set -euo pipefail
+
+ME=glue-eac
+ESP=/boot
+LIB=/usr/lib/glue-eac
+EAC_CA=/usr/share/cachyos-eac/cachyos-eac-ca.crt
+EAC_REQ="lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+LABEL="Glue EAC"
+# the directory eac-status looks in
+LOADER='\EFI\cachyos-eac\systemd-bootx64.efi'
+LOADER_FILE=$ESP/EFI/cachyos-eac/systemd-bootx64.efi
+ENTRY=$ESP/loader/entries/glue-eac.conf
+LOADER_CONF=$ESP/loader/loader.conf
+KERNEL=$ESP/vmlinuz-linux-cachyos-eac
+EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+step() { printf '\n==> %s\n' "$*"; }
+msg()  { printf '    %s\n' "$*"; }
+die()  { printf '%s: error: %s\n' "$ME" "$*" >&2; exit 1; }
+
+yes=0
+noconfirm=()
+confirm() {
+    local answer
+    [ "$yes" -eq 0 ] || return 0
+    read -r -p "    $* [y/N] " answer
+    [[ "$answer" == [yY]* ]]
+}
+
+efivar_on() {
+    [ "$(tail -c +5 "/sys/firmware/efi/efivars/$1-$EFI_GLOBAL" 2>/dev/null | od -An -tu1 | tr -d ' ')" = 1 ]
+}
+
+# exactly one signature, made by CachyOS
+signed_by_cachyos() {
+    [ -f "$1" ] && sbverify --cert "$EAC_CA" "$1" >/dev/null 2>&1 &&
+        [ "$(sbverify --list "$1" 2>/dev/null | grep -c '^signature')" -eq 1 ]
+}
+
+# is this PEM certificate, the whole of it, in db
+enrolled_in_db() {
+    local tmp der found=1
+    tmp=$(mktemp -d)
+    if ! sbctl --disable-landlock --quiet export-enrolled-keys --dir "$tmp/keys" >/dev/null 2>&1 ||
+       ! openssl x509 -in "$1" -outform DER -out "$tmp/cert.der" 2>/dev/null; then
+        rm -rf "$tmp"
+        die "could not read the enrolled Secure Boot keys"
+    fi
+    for der in "$tmp"/keys/DB/*.der; do
+        if cmp -s "$der" "$tmp/cert.der"; then found=0; fi
+    done
+    rm -rf "$tmp"
+    return "$found"
+}
+
+eac_bootnum() {
+    local partuuid
+    partuuid=$(lsblk -no PARTUUID "$(findmnt -no SOURCE "$ESP")")
+    efibootmgr -v | grep -iF "$partuuid" | grep -iF "$LOADER" |
+        sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\). $LABEL\t.*/\1/p" | head -n 1 || true
+}
+
+# ASUS and other firmware ignore BootNext for an entry that is inactive or not
+# in BootOrder: activate it and put it last, behind the entry that booted now
+enable_eac_entry() {
+    local entries order current num=$1
+    entries=$(efibootmgr)
+    if ! grep -q "^Boot$num\*" <<< "$entries"; then
+        efibootmgr --quiet --bootnum "$num" --active || msg "warning: Boot$num could not be activated"
+    fi
+    order=$(sed -n 's/^BootOrder: //p' <<< "$entries")
+    current=$(sed -n 's/^BootCurrent: //p' <<< "$entries")
+    if [[ ",$order," == *",$num,"* ]] || [ "$current" = "$num" ]; then
+        return 0
+    fi
+    if [ -z "$order" ] || [ -z "$current" ] || [[ ",$order," != *",$current,"* ]]; then
+        msg "warning: Boot$current, which started this system, is not in BootOrder, so Boot$num is not added either"
+        return 0
+    fi
+    efibootmgr --quiet --bootorder "$order,$num" || msg "warning: Boot$num could not be added to BootOrder"
+}
+
+check_requirements() {
+    step "Checking the requirements"
+    [ -d /sys/firmware/efi ] || die "this system was not started in UEFI mode"
+    mountpoint -q "$ESP" && [ "$(findmnt -no FSTYPE "$ESP")" = vfat ] ||
+        die "$ESP is not the EFI system partition"
+    [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ] ||
+        die "no TPM 2.0, turn it on in the firmware settings (Intel PTT, AMD fTPM)"
+    compgen -G '/sys/firmware/acpi/tables/DMAR*' >/dev/null || compgen -G '/sys/firmware/acpi/tables/IVRS*' >/dev/null ||
+        die "the IOMMU is off, turn on VT-d or AMD-Vi in the firmware settings"
+    efivar_on SecureBoot && ! efivar_on SetupMode ||
+        die "Secure Boot is off, turn on Glue's first: sudo glue-secureboot enable"
+    [ -f /var/lib/sbctl/keys/KEK/KEK.key ] && [ -f /var/lib/sbctl/keys/db/db.key ] ||
+        die "Secure Boot is not Glue's own (no sbctl keys), its KEK is needed to add the CachyOS CA"
+}
+
+install_tools() {
+    step "Updating the system and installing the tools"
+    # a full upgrade: the EAC NVIDIA module wants the newest nvidia-utils
+    pacman -Syu --needed "${noconfirm[@]}" sbctl sbsigntools tpm2-tools efibootmgr openssl \
+        cachyos-eac-signing-key
+}
+
+enroll_ca() {
+    step "Adding the CachyOS EAC CA to the Secure Boot database"
+    if enrolled_in_db "$EAC_CA"; then
+        msg "already there"
+        return
+    fi
+    if grep -qx BitLocker <<< "$(lsblk -no FSTYPE)"; then
+        msg "Windows uses BitLocker: after this change it asks once for its recovery key."
+        msg "Have the key (account.microsoft.com/devices/recoverykey) or suspend BitLocker in Windows first."
+    fi
+    confirm "Add the CA now?" || die "aborted"
+    sbctl enroll-keys --append --partial db --custom --ignore-immutable ||
+        die "the firmware did not accept the change"
+    enrolled_in_db "$EAC_CA" || die "the CachyOS EAC CA is still not in db"
+    enrolled_in_db /var/lib/sbctl/keys/db/db.pem || die "Glue's own key is no longer in db, do not reboot: run sudo glue-secureboot enable"
+}
+
+install_kernel() {
+    local installed base need free others
+    local -a pkgs=(linux-cachyos-eac)
+    step "Installing the EAC kernel"
+    installed=$(pacman -Qq)
+    case $installed in
+        *nvidia-580xx*) pkgs+=(linux-cachyos-eac-nvidia-580xx) ;;
+        *nvidia-open*) pkgs+=(linux-cachyos-eac-nvidia-open) ;;
+        *nvidia-470xx*) die "the NVIDIA 470xx driver has no EAC kernel module, EAC needs a GeForce 900 or newer" ;;
+    esac
+    if [ ! -f "$KERNEL" ]; then
+        base=$(cat "/usr/lib/modules/$(uname -r)/pkgbase" 2>/dev/null || echo linux-cachyos)
+        need=$(du -kc "$ESP/vmlinuz-$base" "$ESP/initramfs-$base.img" 2>/dev/null | tail -n 1 | cut -f 1) || true
+        need=${need:-65536}
+        free=$(df -k --output=avail "$ESP" | tail -n 1 | tr -d ' ')
+        [ "$free" -gt $((need * 12 / 10)) ] ||
+            die "$ESP has $((free / 1024)) MiB free, the EAC kernel needs about $((need * 12 / 10240)) MiB"
+    fi
+    pacman -S --needed "${noconfirm[@]}" "${pkgs[@]}"
+    others=$(dkms status 2>/dev/null | cut -d / -f 1 | grep -v '^nvidia' | sort -u | tr '\n' ' ' || true)
+    [ -z "$others" ] || msg "not signed by CachyOS, so they stay off in the EAC boot: $others"
+}
+
+# sbctl's own hooks must never add a signature to the EAC kernel
+protect_kernel() {
+    local file
+    step "Keeping the EAC kernel signed by CachyOS alone"
+    while read -r file; do
+        case $file in
+            *cachyos-eac*) sbctl remove-file "$file" >/dev/null; msg "removed $file from sbctl's list" ;;
+        esac
+    done < <(sbctl list-files 2>/dev/null | grep '^/' || true)
+    if ! signed_by_cachyos "$KERNEL"; then
+        msg "$KERNEL has another signature too, reinstalling it"
+        pacman -S --noconfirm linux-cachyos-eac
+        signed_by_cachyos "$KERNEL" || die "$KERNEL is still not signed by CachyOS alone"
+    fi
+    msg "ok"
+}
+
+# one file out of a CachyOS package; pacman checks the package signature
+# shortcut: copied at setup only, re-run glue-eac to pick up CachyOS updates
+extract() { # extract PACKAGE FILE DEST
+    local cache pkg
+    pacman -Swdd --noconfirm "$1" >/dev/null
+    cache=$(pacman-conf CacheDir | head -n 1)
+    pkg=$(pacman -Sddp --print-format %f "$1")
+    bsdtar -xOf "${cache%/}/$pkg" "$2" > "$3.new"
+    mv -f "$3.new" "$3"
+}
+
+install_loader() {
+    local num dev disk part
+    step "Installing CachyOS's signed systemd-boot"
+    mkdir -p "$LIB"
+    # its package depends on systemd, only the .efi is needed
+    extract systemd-boot-cachyos-signed usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed "$LIB/systemd-bootx64.efi"
+    signed_by_cachyos "$LIB/systemd-bootx64.efi" || die "the downloaded systemd-boot is not signed by CachyOS alone"
+    extract cachyos-settings usr/bin/eac-status "$LIB/eac-status"
+    chmod 755 "$LIB/eac-status"
+    cmp -s "$LIB/systemd-bootx64.efi" "$LOADER_FILE" || install -Dm644 "$LIB/systemd-bootx64.efi" "$LOADER_FILE"
+
+    num=$(eac_bootnum)
+    if [ -z "$num" ]; then
+        dev=$(findmnt -no SOURCE "$ESP")
+        disk=/dev/$(lsblk -no PKNAME "$dev")
+        part=$(cat "/sys/class/block/${dev##*/}/partition")
+        efibootmgr --quiet --create-only --disk "$disk" --part "$part" --label "$LABEL" --loader "$LOADER"
+        num=$(eac_bootnum)
+        [ -n "$num" ] || die "the '$LABEL' firmware entry was not found after creating it"
+    fi
+    enable_eac_entry "$num"
+    msg "firmware entry: Boot$num $LABEL"
+}
+
+# Glue's own command line, minus the options EAC sets itself
+eac_cmdline() {
+    local opt key
+    local -a keys=() opts=()
+    for opt in $EAC_REQ; do keys+=("${opt%%=*}"); done
+    for opt in $(glue-boot-update --print 2>/dev/null | sed -n 's/^cmdline: //p' | head -n 1); do
+        for key in "${keys[@]}"; do
+            if [[ "$opt" == "$key="* ]]; then continue 2; fi
+        done
+        opts+=("$opt")
+    done
+    [[ " ${opts[*]} " == *" root="* ]] || die "no root= in the command line from glue-boot-update"
+    echo "${opts[*]} $EAC_REQ"
+}
+
+write_entry() {
+    step "Writing the EAC boot entry"
+    [ -f "$ESP/initramfs-linux-cachyos-eac.img" ] || die "$ESP/initramfs-linux-cachyos-eac.img is missing"
+    if [ -f "$LOADER_CONF" ] && ! grep -qx 'default glue-eac.conf' "$LOADER_CONF"; then
+        die "$LOADER_CONF belongs to another systemd-boot, not touching it"
+    fi
+    printf 'title   Glue Linux (EAC)\nlinux   /vmlinuz-linux-cachyos-eac\ninitrd  /initramfs-linux-cachyos-eac.img\noptions %s\n' \
+        "$(eac_cmdline)" | install -Dm644 /dev/stdin "$ENTRY"
+    # this systemd-boot only starts EAC: no menu
+    printf 'default glue-eac.conf\ntimeout 0\n' | install -Dm644 /dev/stdin "$LOADER_CONF"
+    sed 's/^/    /' "$ENTRY"
+}
+
+boot_eac() {
+    local num
+    [ -f "$ENTRY" ] || die "not set up yet, run: sudo glue-eac"
+    num=$(eac_bootnum)
+    [ -n "$num" ] || die "the '$LABEL' firmware entry is missing, run: sudo glue-eac"
+    enable_eac_entry "$num"
+    efibootmgr --quiet --bootnext "$num"
+    # a blocked reboot must not leave the next normal one going to EAC
+    if ! loginctl reboot 2>/dev/null && ! reboot; then
+        efibootmgr --quiet --delete-bootnext
+        die "the reboot did not start"
+    fi
+}
+
+remove_eac() {
+    local num pkgs
+    num=$(eac_bootnum)
+    [ -z "$num" ] || efibootmgr --quiet --bootnum "$num" --delete-bootnum
+    rm -f "$ENTRY"
+    if grep -qx 'default glue-eac.conf' "$LOADER_CONF" 2>/dev/null; then rm -f "$LOADER_CONF"; fi
+    rmdir "$ESP/loader/entries" "$ESP/loader" 2>/dev/null || true
+    rm -rf "$ESP/EFI/cachyos-eac" "$LIB"
+    pkgs=$(pacman -Qq | grep -E '^(linux-cachyos-eac.*|cachyos-eac-signing-key)$' || true)
+    # shellcheck disable=SC2086
+    [ -z "$pkgs" ] || pacman -Rns "${noconfirm[@]}" $pkgs
+    msg "The CachyOS EAC CA stays in db: it only lets CachyOS-signed boot files start."
+}
+
+[ "$(id -u)" -eq 0 ] || die "run it as root"
+case ${1:-} in
+    boot) boot_eac; exit ;;
+    status) [ -x "$LIB/eac-status" ] || die "not set up yet, run: sudo glue-eac"; exec "$LIB/eac-status" ;;
+    remove) remove_eac; exit ;;
+    -y|--yes) yes=1; noconfirm=(--noconfirm) ;;
+    "") ;;
+    *) sed -n 's/^#   //p' "$0"; exit 1 ;;
+esac
+
+check_requirements
+install_tools
+enroll_ca
+install_kernel
+protect_kernel
+install_loader
+write_entry
+step "Done"
+"$LIB/eac-status" || true
+echo
+msg "Start the EAC boot with: sudo glue-eac boot"
+msg "Never start linux-cachyos-eac any other way, EAC refuses it."

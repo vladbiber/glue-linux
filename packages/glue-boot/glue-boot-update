@@ -121,6 +121,8 @@ usable_kernels() {
     for path in "$BOOT"/vmlinuz-*; do
         [ -f "$path" ] || continue
         k=${path##*/vmlinuz-}
+        # glue-eac: only its signed systemd-boot may start it, from Limine EAC refuses it
+        [ "$k" != linux-cachyos-eac ] || continue
         if [ -f "$BOOT/initramfs-$k.img" ]; then
             printf '%s\n' "$k"
         else
