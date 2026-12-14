@@ -19,7 +19,7 @@ PanelWindow {
     ].concat(Sys.brightness >= 0 ? [{ id: "brightness", glyph: "sun", label: "Brightness" }] : [], [
         { id: "wifi", glyph: "wifi", label: Sys.wifi || "Network" },
         { id: "keyboard", glyph: "keyboard", label: "Keyboard" },
-        { id: "mouse", glyph: "mouse", label: Pad.mouse ? "Mouse mode on" : "Mouse mode" },
+        { id: "mouse", glyph: "mouse", label: Session.mouseOn ? "Mouse mode on" : "Mouse mode" },
         { id: "settings", glyph: "gear", label: "Settings" },
         { id: "power", glyph: "power", label: "Power" }
     ])
@@ -54,7 +54,13 @@ PanelWindow {
         switch (id) {
         case "home": Session.showHome(); break;
         case "keyboard": close(); Session.keyboard = true; break;
-        case "mouse": Pad.send("mouse " + (Pad.mouse ? 0 : 1)); break;
+        case "mouse": {
+            const on = !Session.mouseOn;
+            Session.toggleMouse();
+            if (on)
+                close();
+            break;
+        }
         case "settings": Session.openSettings(""); break;
         default: pop = id;
         }
@@ -202,7 +208,7 @@ PanelWindow {
                     width: 6 * cc.s
                     height: width
                     radius: width / 2
-                    visible: ic.modelData.id === "mouse" && Pad.mouse
+                    visible: ic.modelData.id === "mouse" && Session.mouseOn
                     color: "white"
                 }
                 Text {

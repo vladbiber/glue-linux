@@ -37,6 +37,10 @@ hh_pad home2; sleep 0.5
 ok "back to app3: its pick is kept" '[ "$(mstate)" = "mouse false" ] && grep -q "\"app3\": *false" "$HH_W/home/.config/glue-handheld/settings.json"'
 hh_pad combo select l3;             sleep 0.3
 ok "toggled back to default: forgotten" '[ "$(mstate)" = "mouse true" ] && ! grep -q "app3" "$HH_W/home/.config/glue-handheld/settings.json"'
+hh_pad qam; for _ in 1 2 3 4 5; do hh_pad down; done; hh_pad a; hh_pad b; sleep 0.3
+ok "the quick menu turns the app's mouse off" '[ "$(mstate)" = "mouse false" ] && grep -q "\"app3\": *false" "$HH_W/home/.config/glue-handheld/settings.json"'
+hh_pad qam; for _ in 1 2 3 4 5; do hh_pad down; done; hh_pad a; sleep 0.3
+ok "and back on, then closes"     '[ "$(mstate)" = "mouse true" ] && ! grep -q "app3" "$HH_W/home/.config/glue-handheld/settings.json"'
 hh_win rocks.shy.VacuumTube
 ok "YouTube's TV app keeps the pad" '[ "$(mstate)" = "mouse false" ]'
 bstate() { sed -n 's/.*glue-handheld: \(front .*\) mouse .*/\1/p' "$HH_W/qs.log" | tail -1; }

@@ -62,10 +62,20 @@ Singleton {
     function mouseFor(appId) {
         return Settings.data.mouseApps[appId || ""] ?? (Settings.data.appMouse && !padApp(appId));
     }
+    // the app in front, also while a menu over it holds the focus (no window is active then)
+    readonly property var _app: homeShown ? null : Windows.active ?? Windows.recent[0] ?? null
+    // the menus show and flip the app's pick: Pad.mouse is off while a menu is in front
+    readonly property bool mouseOn: _app ? mouseFor(_app.appId) : Pad.mouse
+    function toggleMouse() {
+        if (_app)
+            keepMouse(!mouseOn);
+        else
+            Pad.send("mouse " + (Pad.mouse ? 0 : 1));
+    }
     // a mouse toggle made over an app sticks for that app
     function keepMouse(on) {
-        const id = Windows.active?.appId;
-        if (!id || homeShown)
+        const id = _app?.appId;
+        if (!id)
             return;
         const m = Object.assign({}, Settings.data.mouseApps);
         delete m[id];

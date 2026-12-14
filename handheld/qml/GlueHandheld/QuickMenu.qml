@@ -170,13 +170,13 @@ PanelWindow {
                     kind: "toggle"
                     text: "Mouse mode"
                     detail: "Stick moves, A clicks"
-                    checked: Pad.mouse
+                    checked: Session.mouseOn
                     onActivated: {
+                        const on = !Session.mouseOn;
+                        Session.toggleMouse();
                         // in mouse mode the pad drives the pointer, so the menu gets out of the way
-                        if (!Pad.mouse)
+                        if (on)
                             Session.quickMenu = false;
-                        Session.keepMouse(!Pad.mouse);
-                        Pad.send("mouse " + (Pad.mouse ? 0 : 1));
                     }
                 }
                 PanelItem {
