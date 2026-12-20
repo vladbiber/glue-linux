@@ -24,11 +24,10 @@ Singleton {
     property var monitors: ({ values: [] })
     property var workspaces: ({ values: [] })
     readonly property var toplevels: ({ values: ToplevelManager.toplevels.values.map(t => root.wrapToplevel(t, null)) })
-    readonly property bool usingLua: false
 
     readonly property var focusedMonitor: monitors.values.find(m => m.focused) ?? monitors.values[0] ?? null
     readonly property var focusedWorkspace: focusedMonitor?.activeWorkspace ?? null
-    readonly property int activeWsId: focusedWorkspace?.id ?? 1
+    readonly property int activeWsNumber: focusedWorkspace?.id ?? 1
     readonly property var activeToplevel: ToplevelManager.activeToplevel ? wrapToplevel(ToplevelManager.activeToplevel, focusedWorkspace) : null
 
     readonly property var keyboard: null
@@ -43,7 +42,7 @@ Singleton {
     readonly property var options: ({})
     readonly property var devices: ({ keyboards: [] })
 
-    property string lastSpecialWorkspace: ""
+    readonly property var focusedSpecialWorkspace: null
 
     signal configReloaded
 
@@ -87,6 +86,7 @@ Singleton {
                     continue;
                 const ws = {
                     id: id,
+                    address: String(id),
                     name: String(id),
                     monitor: mon,
                     lastIpcObject: { windows: counts[i] },
@@ -101,7 +101,7 @@ Singleton {
             mons.push(mon);
         }
         // ids repeat per output: the focused output's workspaces come first,
-        // so a lookup by id finds the one the user is looking at
+        // so a lookup by address finds the one the user is looking at
         wss.sort((a, b) => (b.monitor.focused ? 1 : 0) - (a.monitor.focused ? 1 : 0));
         monitors = { values: mons };
         workspaces = { values: wss };
@@ -116,7 +116,7 @@ Singleton {
         const s = String(ws);
         let n = parseInt(s.replace(/^r/, ""));
         if (s.startsWith("r"))
-            n = activeWsId + n;
+            n = activeWsNumber + n;
         if (isNaN(n))
             return;
         n = Math.max(1, Math.min(root.workspaceCount, n));
@@ -143,8 +143,24 @@ Singleton {
     function cycleSpecialWorkspace(direction: string): void {
     }
 
-    function monitorNames(): list<string> {
-        return monitors.values.map(e => e.name);
+    function workspaceByAddress(ws: string): var {
+        return workspaces.values.find(w => w.address === ws) ?? null;
+    }
+
+    function isSpecialWorkspace(ws: var): bool {
+        return false;
+    }
+
+    function specialWorkspaceFor(mon: var): var {
+        return null;
+    }
+
+    function hasFullscreenWindowOnWs(ws: var): bool {
+        return ws?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
+    }
+
+    function hasFullscreenWindow(mon: var): bool {
+        return hasFullscreenWindowOnWs(mon?.activeWorkspace);
     }
 
     function monitorFor(screen: ShellScreen): var {
@@ -157,8 +173,8 @@ Singleton {
         return name.startsWith("special:") ? name.slice("special:".length) : name;
     }
 
-    function toplevelsForWs(ws: int, ignoredTags = []): var {
-        return workspaces.values.find(w => w.id === ws)?.toplevels.values ?? [];
+    function toplevelsForWs(ws: string, ignoredTags = []): var {
+        return workspaceByAddress(ws)?.toplevels.values ?? [];
     }
 
     function isToplevelIgnored(toplevel: var, ignoredTags = []): bool {
@@ -231,6 +247,9 @@ Singleton {
         }
 
         function batchMessage(ms: var): void {
+        }
+
+        function batchRequest(ms: var, callback: var): void {
         }
     }
 }

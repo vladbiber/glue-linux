@@ -1,7 +1,7 @@
 # Maintainer: Glue Linux
 # AUR-only upstream; command line half of the caelestia shell (schemes, screenshots).
 pkgname=caelestia-cli
-pkgver=1.1.3
+pkgver=1.1.4
 pkgrel=1
 pkgdesc="The cli for the Caelestia shell"
 arch=('any')
@@ -12,7 +12,7 @@ depends=('python' 'python-pillow' 'python-materialyoucolor' 'libnotify' 'swappy'
 makedepends=('python-build' 'python-installer' 'python-hatch' 'python-hatch-vcs')
 _archive="caelestia-$pkgver"
 source=("$url/releases/download/v$pkgver/$_archive.tar.gz")
-sha256sums=('f31447efdd94a18556e338bcf8a38236f34660a56b241657817e6cbe80b067e3')
+sha256sums=('61573a740cd9524dd218b7b9907f611464d4788a1190de3b82d5eb735d4068b8')
 
 build() {
     cd "$_archive"

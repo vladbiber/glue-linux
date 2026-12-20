@@ -19,7 +19,7 @@ _PLAN = InstallPlan(
     packages=["zz", "aa", "linux-cachyos"], services=["NetworkManager", "openntpd"],
     files=[PlannedFile("/etc/a.conf", "a\n", 0o644)], warnings=[])
 _DISK = DiskPlan(device_path="/dev/sda", firmware="uefi", partitions=(
-    PartitionSpec(1, "/dev/sda1", "ef00", "+512M", "vfat", "/boot"),
+    PartitionSpec(1, "/dev/sda1", "ef00", "+1G", "vfat", "/boot"),
     PartitionSpec(2, "/dev/sda2", "8300", "0", "ext4", "/")))
 
 

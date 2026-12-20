@@ -187,7 +187,7 @@ class _Plan:
     def __init__(self):
         from glue_installer.disks import PartitionSpec
         self.firmware, self.mode, self.device_path = "uefi", "erase", "/dev/sdc"
-        self.partitions = [PartitionSpec(1, "/dev/sdc1", "ef00", "+512M", "vfat", "/boot"),
+        self.partitions = [PartitionSpec(1, "/dev/sdc1", "ef00", "+1G", "vfat", "/boot"),
                            PartitionSpec(2, "/dev/sdc2", "8300", "0", "ext4", "/")]
 
 

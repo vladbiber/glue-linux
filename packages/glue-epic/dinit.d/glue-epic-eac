@@ -1,0 +1,6 @@
+# glue-epic-eac - waits for games that need Epic's Easy Anti-Cheat service
+type = process
+command = /usr/lib/glue-epic/eac-socket
+depends-on = pre-local.target
+restart = true
+logfile = /var/log/dinit/glue-epic-eac.log

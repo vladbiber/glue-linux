@@ -2,7 +2,7 @@
 # AUR-only upstream; colour scheme generation for caelestia-cli.
 pkgname=python-materialyoucolor
 _name=materialyoucolor-python
-pkgver=3.0.2
+pkgver=3.1.0
 pkgrel=1
 pkgdesc="Material You color algorithms for Python"
 arch=('x86_64')
@@ -11,7 +11,7 @@ license=('MIT')
 depends=('glibc' 'gcc-libs' 'python' 'python-pillow')
 makedepends=('python-build' 'python-setuptools' 'python-installer' 'python-wheel' 'pybind11')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('aa013f0faea26b87b65f35d7b67f7850c7ed4b926cf1628617d088fe9ddaa9ec')
+sha256sums=('a946db6ecb9870386b16d345aaeaabcec6240439b46fdb294757e965a483b838')
 
 build() {
     cd "$_name-$pkgver"

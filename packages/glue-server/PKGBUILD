@@ -1,0 +1,36 @@
+# Maintainer: Glue Linux
+pkgname=glue-server
+pkgver=1
+pkgrel=2
+pkgdesc="Glue Linux server setup: never sleeps, Tailscale through the firewall, Ollama service, glue-server status command"
+arch=('any')
+url="https://github.com/vladbiber/glue-linux"
+license=('GPL-3.0-or-later')
+# glue-settings: sshd-restart; glue-security: the firewall the rules go into
+depends=('openssh' 'iproute2' 'curl' 'zstd' 'util-linux' 'shadow' 'glue-settings' 'glue-security')
+optdepends=('tailscale: reach the server from anywhere'
+            'nvidia-utils: AI on NVIDIA cards')
+backup=('etc/glue/ollama.conf')
+source=('glue-server' 'ollama.conf' 'tailscale.nft' '50-glue-server.logind.conf'
+        '50-glue-server.sshd.conf' 'zz-glue-server.modprobe.conf'
+        '90-glue-server.rules' 'glue-server.profile.sh')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/glue-server" "$pkgdir/usr/bin/glue-server"
+    install -Dm644 "$srcdir/ollama.conf" "$pkgdir/etc/glue/ollama.conf"
+    install -Dm644 "$srcdir/tailscale.nft" "$pkgdir/etc/glue/firewall.d/tailscale.nft"
+    install -Dm644 "$srcdir/50-glue-server.logind.conf" \
+        "$pkgdir/etc/elogind/logind.conf.d/50-glue-server.conf"
+    install -Dm644 "$srcdir/50-glue-server.sshd.conf" \
+        "$pkgdir/etc/ssh/sshd_config.d/50-glue-server.conf"
+    install -Dm644 "$srcdir/zz-glue-server.modprobe.conf" \
+        "$pkgdir/etc/modprobe.d/zz-glue-server.conf"
+    install -Dm644 "$srcdir/90-glue-server.rules" \
+        "$pkgdir/usr/lib/udev/rules.d/90-glue-server.rules"
+    install -Dm644 "$srcdir/glue-server.profile.sh" "$pkgdir/etc/profile.d/glue-server.sh"
+
+    install -Dm644 "$startdir/dinit.d/glue-ollama" "$pkgdir/etc/dinit.d/glue-ollama"
+    install -Dm755 "$startdir/runit/glue-ollama/run" "$pkgdir/etc/runit/sv/glue-ollama/run"
+    install -Dm755 "$startdir/openrc/glue-ollama" "$pkgdir/etc/init.d/glue-ollama"
+}

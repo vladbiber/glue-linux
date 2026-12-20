@@ -53,7 +53,7 @@ class Init:
 class Session:
     id: str
     name: str
-    kind: str  # "wm" or "de"
+    kind: str  # "wm", "de" or "console" (a text login session)
     description: str
     ease: int
     lightness: int
@@ -65,7 +65,7 @@ class Session:
     # Greeter integration (optional in JSON): how the login-session wrapper
     # starts this session. session_type "x11" sessions get a startx bootstrap
     # (greetd/tuigreet never starts X); "wayland" ones exec the compositor.
-    session_type: str = "x11"  # "x11" or "wayland"
+    session_type: str = "x11"  # "x11", "wayland" or "tty"
     exec: Optional[str] = None  # command to exec; defaults to the session id
     # XDG_CURRENT_DESKTOP/DesktopNames value when it must differ from the id
     # (GNOME components match the exact string "GNOME"). None = use the id.
@@ -132,6 +132,18 @@ class Minimal:
 
 
 @dataclass
+class Server:
+    """A server install: no desktop, chosen instead of sessions and gaming."""
+    id: str
+    name: str
+    description: str
+    points: List[str]
+    packages: List[str]
+    services: List[str]
+    gpu_compute: bool   # drivers and compute stack for the detected card
+
+
+@dataclass
 class Catalog:
     version: int
     kernels: List[Kernel]
@@ -141,14 +153,15 @@ class Catalog:
     support: List[SupportToggle]
     gaming: Gaming
     minimal: Minimal
+    servers: List[Server] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-_REQUIRED_TOP = {"version", "kernels", "inits", "sessions", "shells", "support", "gaming", "minimal"}
-_VALID_KINDS = {"wm", "de"}
+_REQUIRED_TOP = {"version", "kernels", "inits", "sessions", "servers", "shells", "support", "gaming", "minimal"}
+_VALID_KINDS = {"wm", "de", "console"}
 
 
 def _require_keys(
@@ -267,7 +280,7 @@ _SESSION_KEYS = {"id", "name", "kind", "description", "ease", "lightness",
                  "keybindings", "packages", "services", "shell_choices"}
 _SESSION_OPTIONAL_KEYS = frozenset({"session_type", "exec", "desktop", "idle_ram", "disk",
                                     "starts_shell"}) | SHOT_KEYS
-_VALID_SESSION_TYPES = {"x11", "wayland"}
+_VALID_SESSION_TYPES = {"x11", "wayland", "tty"}
 
 
 def _parse_session(raw: dict, idx: int) -> Session:
@@ -286,6 +299,8 @@ def _parse_session(raw: dict, idx: int) -> Session:
             f"{ctx}: 'session_type' must be one of {sorted(_VALID_SESSION_TYPES)}, "
             f"got '{session_type}'"
         )
+    if (kind == "console") != (session_type == "tty"):
+        raise CatalogError(f"{ctx}: kind 'console' and session_type 'tty' go together")
     exec_cmd = _optional_str(raw, "exec", ctx) if "exec" in raw else None
     if exec_cmd is not None and not exec_cmd:
         raise CatalogError(f"{ctx}: 'exec' must be a non-empty string or null")
@@ -301,7 +316,8 @@ def _parse_session(raw: dict, idx: int) -> Session:
         description=_str_field(raw, "description", ctx),
         ease=_check_rating(raw["ease"], "ease", ctx),
         lightness=_check_rating(raw["lightness"], "lightness", ctx),
-        keybindings=_parse_keybindings(raw["keybindings"], ctx),
+        keybindings=_parse_keybindings(raw["keybindings"], ctx,
+                                       minimum=0 if kind == "console" else 5),
         **shot_fields(raw, ctx),
         packages=_str_list(raw, "packages", ctx),
         services=_str_list(raw, "services", ctx),
@@ -338,6 +354,28 @@ def _parse_shell(raw: dict, idx: int) -> Shell:
         **shot_fields(raw, ctx),
         packages=_str_list(raw, "packages", ctx),
         exec=(_optional_str(raw, "exec", ctx) if "exec" in raw else None),
+    )
+
+
+_SERVER_KEYS = {"id", "name", "description", "points", "packages", "services",
+                "gpu_compute"}
+
+
+def _parse_server(raw: dict, idx: int) -> Server:
+    ctx = f"servers[{idx}]"
+    if not isinstance(raw, dict):
+        raise CatalogError(f"{ctx}: must be an object")
+    _require_keys(raw, _SERVER_KEYS, ctx)
+    eid = _str_field(raw, "id", ctx)
+    ctx = f"server '{eid}'"
+    return Server(
+        id=eid,
+        name=_str_field(raw, "name", ctx),
+        description=_str_field(raw, "description", ctx),
+        points=_str_list(raw, "points", ctx),
+        packages=_str_list(raw, "packages", ctx),
+        services=_str_list(raw, "services", ctx),
+        gpu_compute=_bool_field(raw, "gpu_compute", ctx),
     )
 
 
@@ -443,6 +481,7 @@ def _validate_cross(catalog: Catalog) -> None:
     init_ids = _check_unique_ids(catalog.inits, "inits")
     session_ids = _check_unique_ids(catalog.sessions, "sessions")
     shell_ids = _check_unique_ids(catalog.shells, "shells")
+    _check_unique_ids(catalog.servers, "servers")
     _check_unique_ids(catalog.support, "support")
 
     # All ids across kernels/inits/sessions/shells must be globally unique
@@ -509,6 +548,10 @@ def load_catalog(path: Path) -> Catalog:
         raise CatalogError("catalog root: 'sessions' must be a list")
     sessions = [_parse_session(s, i) for i, s in enumerate(data["sessions"])]
 
+    if not isinstance(data["servers"], list):
+        raise CatalogError("catalog root: 'servers' must be a list")
+    servers = [_parse_server(s, i) for i, s in enumerate(data["servers"])]
+
     if not isinstance(data["shells"], list):
         raise CatalogError("catalog root: 'shells' must be a list")
     shells = [_parse_shell(s, i) for i, s in enumerate(data["shells"])]
@@ -529,6 +572,7 @@ def load_catalog(path: Path) -> Catalog:
         support=support,
         gaming=gaming,
         minimal=minimal,
+        servers=servers,
     )
 
     _validate_cross(catalog)

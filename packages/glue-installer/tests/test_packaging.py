@@ -276,7 +276,7 @@ class TestGluemacPkgbuilds(unittest.TestCase):
         self.assertIn("local_src gluemac GLUEMAC_SRC", build)
         self.assertIn("local_src gluemac-macshell MACSHELL_SRC", build)
         make_iso = (_PKG_ROOT.parent.parent / "scripts" / "make-iso.sh").read_text()
-        self.assertIn("noctalia-shell gluemac \\\n           inter-font ttf-roboto-flex macshell", make_iso)
+        self.assertIn("noctalia-shell gluemac gluewin \\\n           inter-font ttf-roboto-flex macshell", make_iso)
 
     def test_gluemac_needs_pango_and_librsvg_and_guards_shell_autostart(self):
         depends = re.search(r"^depends=\((.*?)\)", self.mac, re.S | re.M).group(1)

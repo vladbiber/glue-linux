@@ -1,0 +1,6 @@
+# glue-ollama - local AI models (Ollama), downloaded at the first start
+type = process
+command = /usr/bin/glue-server ai-serve
+depends-on = pre-local.target
+restart = true
+logfile = /var/log/dinit/glue-ollama.log

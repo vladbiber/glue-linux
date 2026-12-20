@@ -46,7 +46,8 @@ SHELLS = {"glueqs": "glueqs", "noctalia": "noctalia", "noctalia-shell": "noctali
 # Selection keys this adaptor reads; anything else (users, passwords…) is
 # Calamares' business and is never touched or logged.
 SELECTION_KEYS = ("kernel", "init", "sessions", "shell", "gaming", "scheduler",
-                  "app_store", "bluetooth", "office", "swap_mode", "hibernate", "secure_boot",
+                  "app_store", "bluetooth", "xbox_dongle", "office", "epic", "server",
+                  "swap_mode", "hibernate", "secure_boot",
                   "security_level")
 SWAPFILE = "/swapfile"
 # Calamares did the partitioning: bootloader_steps only checks the device is
@@ -102,8 +103,9 @@ def parse_selection(d: Mapping, catalog=None) -> Selection:
     Keys: kernel (catalog id, default linux-cachyos), init (dinit|runit|
     openrc), sessions (list of catalog session ids), shell (glueqs|
     noctalia[-shell], only for sessions offering several shells), gaming (bool),
-    scheduler (scx_lavd|scx_bpfland|none), app_store/bluetooth/xbox_dongle/office (bool
-    support toggles), swap_mode (auto|zram|none), hibernate (bool), secure_boot
+    scheduler (scx_lavd|scx_bpfland|none), app_store/bluetooth/xbox_dongle/office/epic
+    (bool support toggles; epic also turns on gaming and Secure Boot), server
+    (catalog server id: sessions, gaming and support toggles are then ignored), swap_mode (auto|zram|none), hibernate (bool), secure_boot
     (bool), security_level (basic|hardened|super). Unknown keys are
     ignored (never read). With a catalog, kernel/sessions/shell are checked
     against it here; without one resolve_plan does it later.
@@ -115,12 +117,20 @@ def parse_selection(d: Mapping, catalog=None) -> Selection:
     if not isinstance(kernel, str) or not _ID_RE.match(kernel):
         raise AdapterError("selection.kernel must be a catalog kernel id")
     init = _choice(d, "init", INITS, "dinit")
+    server = d.get("server", "")
+    if not isinstance(server, str) or (server and not _ID_RE.match(server)):
+        raise AdapterError("selection.server must be a catalog server id")
+    if server:
+        # the desktop pages stay in the sequence, their answers do not count
+        d = {**d, "sessions": [], "gaming": False, "app_store": False,
+             "bluetooth": False, "xbox_dongle": False, "office": False, "epic": False}
     sessions = _ids(d.get("sessions", []), "sessions")
     shell = d.get("shell")
     if shell is not None and shell not in SHELLS:
         raise AdapterError(
             f"selection.shell: unknown value {shell!r}; expected one of {sorted(SHELLS)}")
-    gaming = _bool(d, "gaming", False)
+    epic = _bool(d, "epic", False)
+    gaming = _bool(d, "gaming", False) or epic
     scheduler = _choice(d, "scheduler", SCHEDULERS, "scx_lavd")
     support = []
     if _bool(d, "app_store", True):
@@ -131,17 +141,22 @@ def parse_selection(d: Mapping, catalog=None) -> Selection:
         support.append("xbox-dongle")
     if _bool(d, "office", False):
         support.append("office")
+    if epic:
+        support.append("epic")
     swap_mode = _choice(d, "swap_mode", SWAP_MODES, "auto")
     hibernate = _bool(d, "hibernate", False)
     security_level = _choice(d, "security_level", LEVELS, "basic")
     # Super hardened always prepares Secure Boot (keys + signed Limine); with
-    # the firmware not in Setup Mode it only prints how to finish
-    secure_boot = _bool(d, "secure_boot", False) or security_level == "super"
+    # the firmware not in Setup Mode it only prints how to finish. Easy
+    # Anti-Cheat needs the same keys.
+    secure_boot = _bool(d, "secure_boot", False) or security_level == "super" or epic
 
     shell_choice = {}
     if catalog is not None:
         if kernel not in {k.id for k in catalog.kernels}:
             raise AdapterError(f"selection.kernel: unknown kernel {kernel!r}")
+        if server and server not in {s.id for s in catalog.servers}:
+            raise AdapterError(f"selection.server: unknown server {server!r}")
         session_map = {s.id: s for s in catalog.sessions}
         for sid in sessions:
             if sid not in session_map:
@@ -169,7 +184,7 @@ def parse_selection(d: Mapping, catalog=None) -> Selection:
         shell_choice=shell_choice, support_ids=support, gaming=gaming,
         minimal=not sessions and not gaming, scheduler=scheduler,
         swap_mode=swap_mode, hibernate=hibernate, secure_boot=secure_boot,
-        security_level=security_level,
+        security_level=security_level, server=server,
     )
 
 

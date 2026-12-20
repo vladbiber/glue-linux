@@ -1,0 +1,161 @@
+#!/bin/sh
+# glue-server: what this server runs and how to reach it
+#   glue-server             status
+#   sudo glue-server keys-only   SSH accepts keys only, no passwords
+#   sudo glue-server ai-update   newest Ollama
+# The glue-ollama service runs `glue-server ai-serve`.
+set -u
+
+ROOT=${GLUE_SERVER_ROOT:-}
+DIR=$ROOT/opt/ollama
+DATA=$ROOT/var/lib/ollama
+CONF=$ROOT/etc/glue/ollama.conf
+KEYS_CONF=$ROOT/etc/ssh/sshd_config.d/40-glue-keys-only.conf
+# curl's AppArmor profile only writes to home and tmp dirs
+PART=$ROOT/var/tmp/glue-ollama
+URL=${GLUE_OLLAMA_URL:-https://github.com/ollama/ollama/releases/latest/download}
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'glue-server: %s\n' "$*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "run it with sudo"; }
+
+has_gpu() { grep -qx "$1" "$ROOT"/sys/class/drm/card*/device/vendor 2>/dev/null; }
+
+restart_ollama() {
+    case "$(cat /proc/1/comm)" in
+    dinit) dinitctl restart glue-ollama ;;
+    runit) sv restart /run/runit/service/glue-ollama ;;
+    *)     rc-service glue-ollama restart ;;
+    esac
+}
+
+checked() { # the file NAME matches the published sha256
+    (cd "$PART" && grep -E "[ *](\./)?$1\$" sums | sha256sum -c --status 2>/dev/null)
+}
+
+fetch() { # an interrupted download of NAME continues where it stopped
+    checked "$1" && return 0
+    curl -fsSL --retry 3 -C - -o "$PART/$1" "$URL/$1"
+    case $? in
+    0) checked "$1" && return 0
+       say "$1: wrong checksum, starting over" ;;
+    22|33|36) ;;    # nothing to resume: the file changed upstream
+    *) return 1 ;;
+    esac
+    rm -f "$PART/$1"
+    return 1
+}
+
+ai_fetch() {
+    mkdir -p "$PART"
+    curl -fsSL -o "$PART/sums" "$URL/sha256sum.txt" || return 1
+    if [ -x "$DIR/bin/ollama" ] && cmp -s "$PART/sums" "$DIR/sums"; then
+        rm -rf "$PART"
+        say "Ollama is already the newest version"
+        return 0
+    fi
+    set -- ollama-linux-amd64.tar.zst
+    # AMD cards need the ROCm libraries; next to an NVIDIA card they are dead weight
+    if has_gpu 0x1002 && ! has_gpu 0x10de; then set -- "$@" ollama-linux-amd64-rocm.tar.zst; fi
+    say "Downloading Ollama ($*)"
+    for f in "$@"; do fetch "$f" || return 1; done
+    rm -rf "$DIR.new"
+    mkdir -p "$DIR.new"
+    for f in "$@"; do
+        tar --zstd --no-same-owner -xf "$PART/$f" -C "$DIR.new" ||
+            { rm -rf "$DIR.new"; say "could not unpack $f: is the disk full?"; return 1; }
+    done
+    mv "$PART/sums" "$DIR.new/sums"
+    rm -rf "$DIR.old"
+    if [ -d "$DIR" ]; then mv "$DIR" "$DIR.old"; fi
+    mv "$DIR.new" "$DIR"
+    rm -rf "$DIR.old" "$PART"
+    mkdir -p "$ROOT/usr/local/bin"
+    ln -sfn /opt/ollama/bin/ollama "$ROOT/usr/local/bin/ollama"
+    say "Ollama is ready"
+}
+
+ai_serve() {
+    need_root
+    getent passwd ollama >/dev/null || useradd -r -U -d "$DATA" -s /usr/bin/nologin ollama || exit 1
+    for g in render video; do
+        getent group $g >/dev/null && usermod -aG $g ollama
+    done
+    install -d -o ollama -g ollama -m 750 "$DATA"
+    until [ -x "$DIR/bin/ollama" ] || ai_fetch; do
+        say "No Ollama yet, trying again in a minute"
+        sleep 60
+    done
+    if command -v nvidia-smi >/dev/null; then
+        # without X nobody else creates the CUDA device nodes
+        nvidia-modprobe -c 0 -u
+        nvidia-smi -pm 1 >/dev/null
+    fi
+    set -a
+    # shellcheck source=/dev/null
+    . "$CONF"
+    set +a
+    HOME=$DATA exec setpriv --reuid=ollama --regid=ollama --init-groups "$DIR/bin/ollama" serve
+}
+
+ai_update() {
+    need_root
+    before=$(cksum "$DIR/sums" 2>/dev/null)
+    ai_fetch || die "could not get Ollama, the old version stays"
+    [ "$before" = "$(cksum "$DIR/sums")" ] || restart_ollama
+}
+
+keys_only() {
+    need_root
+    user=${SUDO_USER:-root}
+    home=$(getent passwd "$user" | cut -d: -f6)
+    [ -s "$ROOT$home/.ssh/authorized_keys" ] ||
+        die "no SSH key for $user yet. From your own computer run: ssh-copy-id $user@<this server>"
+    printf '%s\n' '# written by glue-server keys-only; delete this file to allow passwords again' \
+        'PasswordAuthentication no' 'KbdInteractiveAuthentication no' > "$KEYS_CONF"
+    if ! sshd -t; then
+        rm -f "$KEYS_CONF"
+        die "sshd refused the change, passwords still work"
+    fi
+    /usr/lib/glue/sshd-restart
+    say "SSH now accepts keys only. Keep this session open until a new login works."
+}
+
+status() {
+    user=${SUDO_USER:-$(id -un)}
+    say "Glue Linux server: $(uname -n)"
+    say ""
+    ip -o -4 addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|virbr|veth|br-)/ {sub("/.*","",$4); print $2, $4}' |
+        while read -r dev ip; do say "  ssh $user@$ip   ($dev)"; done
+    ss -Hltn 'sport = :22' | grep -q . || say "  SSH is not running"
+    if tailscale ip -4 >/dev/null 2>&1; then
+        say "  Tailscale is connected"
+    else
+        say "  Tailscale: run 'sudo tailscale up' to reach this server from anywhere"
+    fi
+    if [ -e "$KEYS_CONF" ]; then
+        say "  SSH accepts keys only"
+    else
+        say "  SSH accepts passwords; 'sudo glue-server keys-only' turns them off"
+    fi
+    if command -v nvidia-smi >/dev/null; then
+        nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total,temperature.gpu \
+            --format=csv,noheader 2>/dev/null | sed 's/^/  GPU: /' || say "  GPU: the NVIDIA driver is not answering"
+    fi
+    [ -d "$DATA" ] || return 0    # made by the glue-ollama service
+    if [ ! -x "$DIR/bin/ollama" ]; then
+        say "  AI: Ollama is still downloading (about 1.7 GB)"
+    elif curl -fsS -m 3 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
+        say "  AI: Ollama is running on port 11434, over Tailscale only. Try: ollama run llama3.2"
+    else
+        say "  AI: Ollama is installed but not answering"
+    fi
+}
+
+case "${1:-status}" in
+status) status ;;
+keys-only) keys_only ;;
+ai-update) ai_update ;;
+ai-serve) ai_serve ;;
+*) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

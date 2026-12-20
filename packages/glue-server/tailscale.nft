@@ -1,0 +1,4 @@
+# Your own Tailscale network may reach everything on this server
+add rule inet glue_firewall input iifname "tailscale0" accept
+# direct connections instead of the slower relay
+add rule inet glue_firewall input udp dport 41641 accept

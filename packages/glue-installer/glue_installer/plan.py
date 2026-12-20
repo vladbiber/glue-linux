@@ -13,6 +13,7 @@ Warning order (documented, fixed):
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List
 
 from glue_installer.catalog import Catalog
@@ -44,7 +45,7 @@ _ZSHRC_CONTENT = """\
 
 # Quiet the kernel console on the installed system (ported from the proven
 # shell installer): stops kernel/udev log lines painting over the greeter's VT.
-# Written ONLY on server-like installs (no sessions, no gaming): everywhere
+# Written ONLY on minimal installs (no sessions, gaming or server): everywhere
 # else glue-settings ships the same key in /usr/lib/sysctl.d/70-glue.conf and
 # no sysctl key may be defined in both places at once.
 _SYSCTL_QUIET_CONTENT = "kernel.printk = 3 3 3 3\n"
@@ -132,6 +133,8 @@ _SERVICE_PKG_BASE = {
     "power-profiles-daemon": "power-profiles-daemon",
     "thermald": "thermald",
     "zramen": "zramen",
+    "sshd": "openssh",
+    "tailscaled": "tailscale",
 }
 
 # Per-init zramen config paths live in swap.py (single definition).
@@ -184,6 +187,7 @@ def resolve_plan(
     session_map = {s.id: s for s in catalog.sessions}
     shell_map = {s.id: s for s in catalog.shells}
     support_map = {s.id: s for s in catalog.support}
+    server_map = {s.id: s for s in catalog.servers}
 
     # Rule 1: kernel_id
     if selection.kernel_id not in kernel_map:
@@ -196,6 +200,9 @@ def resolve_plan(
     packages.update(init_map[selection.init_id].packages)
 
     # Rule 3: minimal constraints - sessions, shell_choice, and gaming must be absent
+    if "epic" in selection.support_ids and not selection.gaming:
+        # the launcher runs games through the drivers and Vulkan of Gaming Mode
+        selection = replace(selection, gaming=True)
     if selection.minimal:
         if selection.session_ids:
             raise PlanError("minimal install cannot include sessions")
@@ -203,6 +210,21 @@ def resolve_plan(
             raise PlanError("minimal install cannot include sessions/gaming")
         if selection.gaming:
             raise PlanError("minimal install cannot include gaming")
+
+    # Rule 21: a server install replaces every desktop and gaming choice
+    server = None
+    if selection.server:
+        if selection.server not in server_map:
+            raise PlanError(f"Unknown server: '{selection.server}'")
+        if selection.session_ids or selection.gaming:
+            raise PlanError("server install cannot include sessions or gaming")
+        server = server_map[selection.server]
+        packages.update(server.packages)
+        services.update(server.services)
+    compute = server is not None and server.gpu_compute
+    if compute and gpu_vendors is not None:
+        from glue_installer.gpu import compute_gpu_packages
+        packages.update(compute_gpu_packages(gpu_vendors))
 
     # Rule 2: duplicate session_ids
     seen_sessions: set = set()
@@ -217,6 +239,8 @@ def resolve_plan(
             raise PlanError(f"Unknown session_id: '{sid}'")
 
     selected_set = set(selection.session_ids)
+    # Miniserver alone is a console login: no X, GPU driver or graphical greeter
+    graphical = any(session_map[sid].kind != "console" for sid in selection.session_ids)
 
     # Rule 4 & 5: validate every (session_id, shell_id) entry in shell_choice
     for sc_session_id, sc_shell_id in selection.shell_choice.items():
@@ -259,11 +283,9 @@ def resolve_plan(
     # The greeter profile (config.toml on VT7 + per-session wrappers with
     # D-Bus and PipeWire) is generated below as planned files.
     if selection.session_ids:
-        packages.add("accountsservice")
-        packages.add("cage")
-        packages.add("greetd")
-        packages.add("greetd-regreet")
-        packages.add("greetd-tuigreet")
+        packages.update({"greetd", "greetd-tuigreet"})
+        if graphical:
+            packages.update({"accountsservice", "cage", "greetd-regreet"})
         services.add("greetd")
         if len(selection.session_ids) >= 2:
             warnings.append(
@@ -312,11 +334,11 @@ def resolve_plan(
         packages.add("lm_sensors")
         services.add("glue-sensors-detect")
 
-    # Rule 13: glue-settings (CachyOS tuning without systemd) on every desktop
-    # or gaming install, with its glue-tuning oneshot (THP defaults at boot).
+    # Rule 13: glue-settings (CachyOS tuning without systemd) on every desktop,
+    # gaming or server install, with its glue-tuning oneshot (THP defaults at boot).
     # The package is arch=any and ships the dinit/runit/openrc scripts itself,
     # so it deliberately has NO _SERVICE_PKG_BASE entry (Rule 10 skips it).
-    tuned = bool(selection.session_ids) or selection.gaming
+    tuned = bool(selection.session_ids) or selection.gaming or server is not None
     if tuned:
         packages.add("glue-settings")
         services.add("glue-tuning")
@@ -327,7 +349,8 @@ def resolve_plan(
     # Rule 19: NVIDIA Dynamic Boost on laptops. Without nvidia-powerd the GPU
     # stays at its base power limit (measured: RTX 3050 60 W vs 75 W, -15% fps).
     # The service script ships in glue-settings; it exits on unsupported GPUs.
-    if tuned and is_laptop and gpu_vendors and "nvidia" in gpu_vendors:
+    if (graphical or selection.gaming or compute) and is_laptop and (
+            gpu_vendors and "nvidia" in gpu_vendors):
         from glue_installer.hw_compat import proprietary_nvidia
         if hw is None or proprietary_nvidia(hw):
             services.add("nvidia-powerd")
@@ -348,9 +371,9 @@ def resolve_plan(
     packages.update(_ALWAYS_PACKAGES)
 
     # Rule 12: seat/session stack always; the graphical desktop set only
-    # with a session. openntpd keeps the clock NTP-synced from first boot.
+    # with a graphical session. openntpd keeps the clock NTP-synced from first boot.
     services.update({"dbus", "elogind", "openntpd"})
-    if selection.session_ids:
+    if graphical:
         packages.update(_DESKTOP_PACKAGES)
         # performance modes need the daemon RUNNING, not just installed -
         # D-Bus activation alone is unreliable without systemd
@@ -369,7 +392,7 @@ def resolve_plan(
     if hw is not None:
         from glue_installer.hw_compat import apply_hw
         warnings.extend(apply_hw(
-            packages, hw, bool(selection.session_ids), selection.gaming))
+            packages, hw, graphical, selection.gaming, compute))
 
     # Rule 10: every enabled service needs its init-specific service package
     # (Artix ships scripts separately: greetd-dinit, bluez-runit, ...).
@@ -390,17 +413,26 @@ def resolve_plan(
                     content=_build_target_pacman_conf(v3_active), mode=0o644),
     ] + list(_BASELINE_FILES)
     if not tuned:
-        # server-like install has no glue-settings - keep the quiet console
+        # minimal install has no glue-settings - keep the quiet console
         # sysctl as a standalone fallback file
         files.append(PlannedFile(
             path="/etc/sysctl.d/20-glue-quiet.conf",
             content=_SYSCTL_QUIET_CONTENT, mode=0o644,
         ))
     if selection.session_ids:
-        selected_sessions = [session_map[sid] for sid in selection.session_ids]
+        # catalog order: the first one is the login screen's default
+        selected_sessions = [s for sid, s in session_map.items()
+                             if sid in selection.session_ids]
         files.extend(_greeter_files(
             selected_sessions, selection.shell_choice, shell_map,
         ))
+    if "sshd" in services:
+        files.append(PlannedFile(
+            path="/etc/glue/firewall.d/ssh.nft",
+            content="# SSH from anywhere; delete this file to close it\n"
+                    "add rule inet glue_firewall input tcp dport 22 accept\n",
+            mode=0o644))
+    if graphical:
         store_enabled = "app-store" in selection.support_ids
         files.append(PlannedFile(
             path="/etc/glue/apps.conf",
@@ -421,7 +453,7 @@ def resolve_plan(
         from glue_installer.hw_compat import hw_files, proprietary_nvidia
         files.extend(hw_files(hw))
     if gpu_vendors and "nvidia" in gpu_vendors and (
-            selection.gaming or selection.session_ids) and (
+            selection.gaming or graphical) and (
             hw is None or proprietary_nvidia(hw)):
         files.append(PlannedFile(
             path="/usr/local/bin/prime-run",
@@ -451,6 +483,8 @@ def resolve_plan(
 
     # Kernel cmdline extras land in /boot/limine.conf (limine.py)
     cmdline_extra = {"amd_pstate=active"} if amd_pstate_active else set()
+    if server is not None:
+        cmdline_extra.add("consoleblank=600")  # a laptop's screen would stay lit
 
     return InstallPlan(
         packages=sorted(packages),

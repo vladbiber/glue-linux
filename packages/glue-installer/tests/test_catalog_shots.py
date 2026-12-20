@@ -37,12 +37,14 @@ def _with_session(**fields):
 class RealCatalogTest(unittest.TestCase):
     def test_json_uses_list_only_and_python_keeps_first(self):
         raw = _raw()
-        for entry in raw["sessions"] + raw["shells"]:
+        entries = [s for s in raw["sessions"] if s["kind"] != "console"] + raw["shells"]
+        for entry in entries:
             self.assertNotIn("screenshot", entry, entry["id"])
             self.assertTrue(entry["screenshots"], entry["id"])
         cat = load_catalog(_CATALOG_PATH)
         for entry in cat.sessions + cat.shells:
-            self.assertEqual(entry.screenshot, entry.screenshots[0], entry.id)
+            first = entry.screenshots[0] if entry.screenshots else None
+            self.assertEqual(entry.screenshot, first, entry.id)
 
     def test_every_listed_file_exists(self):
         cat = load_catalog(_CATALOG_PATH)

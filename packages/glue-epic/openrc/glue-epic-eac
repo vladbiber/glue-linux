@@ -1,0 +1,11 @@
+#!/usr/bin/openrc-run
+# glue-epic-eac - waits for games that need Epic's Easy Anti-Cheat service
+description="Socket for Epic's Easy Anti-Cheat service"
+supervisor=supervise-daemon
+command=/usr/lib/glue-epic/eac-socket
+output_log=/var/log/glue-epic-eac.log
+error_log=/var/log/glue-epic-eac.log
+
+depend() {
+    need localmount
+}

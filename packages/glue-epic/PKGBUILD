@@ -1,0 +1,31 @@
+# Maintainer: Glue Linux
+pkgname=glue-epic
+pkgver=1
+pkgrel=2
+pkgdesc="Epic Games Launcher and Easy Anti-Cheat (Fortnite) setup for Glue Linux, without systemd (beta)"
+arch=('any')
+url="https://github.com/vladbiber/glue-linux"
+license=('GPL-3.0-or-later')
+# fuse2: the launcher is an AppImage; elogind: libsystemd for Epic's service
+depends=('glue-boot' 'sbctl' 'fuse2' 'curl' 'python' 'elogind' 'polkit' 'sudo' 'alacritty')
+optdepends=('libnotify: a reminder when Fortnite needs its own mode')
+install=glue-epic.install
+source=('glue-epic' 'eac-socket' 'systemctl' 'service'
+        'glue-epic.desktop' 'glue-epic-fortnite.desktop')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    local lib="$pkgdir/usr/lib/glue-epic"
+    install -Dm755 "$srcdir/glue-epic" "$pkgdir/usr/bin/glue-epic"
+    install -Dm755 "$srcdir/eac-socket" "$lib/eac-socket"
+    install -Dm755 "$srcdir/service" "$lib/service"
+    install -Dm755 "$srcdir/systemctl" "$lib/bin/systemctl"
+    install -d "$lib/lib"
+    ln -s /usr/lib/libelogind.so.0 "$lib/lib/libsystemd.so.0"
+    install -Dm644 -t "$pkgdir/usr/share/applications" \
+        "$srcdir/glue-epic.desktop" "$srcdir/glue-epic-fortnite.desktop"
+
+    install -Dm644 "$startdir/dinit.d/glue-epic-eac" "$pkgdir/etc/dinit.d/glue-epic-eac"
+    install -Dm755 "$startdir/runit/glue-epic-eac/run" "$pkgdir/etc/runit/sv/glue-epic-eac/run"
+    install -Dm755 "$startdir/openrc/glue-epic-eac" "$pkgdir/etc/init.d/glue-epic-eac"
+}

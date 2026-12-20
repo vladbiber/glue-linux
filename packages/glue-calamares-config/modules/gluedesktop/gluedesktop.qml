@@ -21,6 +21,8 @@ Item {
 
     property var picked: initialPicked()
     property string notice: ""
+    // a server has no desktop (gluepurpose comes before this page)
+    property bool skipped: false
     property int previewIndex: -1
     property int previewImage: 0
 
@@ -54,6 +56,11 @@ Item {
         return s
     }
 
+    function onActivate() {
+        var purpose = Global.value("packagechooser_gluepurpose")
+        skipped = purpose !== undefined && purpose !== "desktop"
+    }
+
     Component.onCompleted: save()
 
     Rectangle { anchors.fill: parent; color: page.colBg }
@@ -74,9 +81,11 @@ Item {
             wrapMode: Text.WordWrap
             color: page.colMuted
             font.pixelSize: 13
-            text: "Click a picture to see it bigger."
+            text: page.skipped ? "Not needed on a server. Press Next." : "Click a picture to see it bigger."
         }
+        Item { visible: page.skipped; Layout.fillHeight: true }
         Rectangle {
+            visible: !page.skipped
             Layout.fillWidth: true
             implicitHeight: multiNote.implicitHeight + 16
             radius: 8
@@ -104,6 +113,7 @@ Item {
 
         ScrollView {
             id: scroller
+            visible: !page.skipped
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.topMargin: 6
@@ -149,7 +159,8 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 visible: modelData.images.length === 0
-                                text: "No preview"
+                                text: modelData.kind === "Console" ? ">_" : "No preview"
+                                font.pixelSize: modelData.kind === "Console" ? 40 : 13
                                 color: page.colMuted
                             }
                             Rectangle {
@@ -200,7 +211,7 @@ Item {
                                     Text {
                                         id: kindText
                                         anchors.centerIn: parent
-                                        text: modelData.kind + (modelData.wayland ? " · Wayland" : " · X11")
+                                        text: modelData.kind + (modelData.display !== "" ? " · " + modelData.display : "")
                                         color: page.colText
                                         font.pixelSize: 11
                                     }
@@ -230,7 +241,8 @@ Item {
                                 Text { text: "Easy to use"; color: page.colMuted; font.pixelSize: 12 }
                                 Text { text: page.dots(modelData.ease); color: page.colAccent; font.pixelSize: 13 }
                                 Text {
-                                    text: modelData.ease >= 5 ? "Works like Windows or macOS"
+                                    text: modelData.kind === "Console" ? "Text console, for people who like the command line"
+                                          : modelData.ease >= 5 ? "Works like Windows or macOS"
                                           : (modelData.ease >= 4 ? "Easy, with a few shortcuts to learn" : "Keyboard-driven, for tinkerers")
                                     color: page.colMuted; font.pixelSize: 12
                                 }
@@ -265,6 +277,7 @@ Item {
             elide: Text.ElideRight
             color: page.colMuted
             font.pixelSize: 12
+            visible: !page.skipped
             text: "Selected: " + page.picked.length
         }
     }

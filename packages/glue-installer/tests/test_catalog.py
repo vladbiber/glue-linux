@@ -63,17 +63,20 @@ class TestPositive(unittest.TestCase):
         self.assertTrue(dinit.recommended)
 
     def test_expected_session_ids_in_exact_order(self):
-        """Exactly 11 sessions, gluewc first (the default), its Noctalia twin next."""
+        """Exactly 13 sessions, gluewc first (the default), its Noctalia twin next."""
         ids = [s.id for s in self.catalog.sessions]
         self.assertEqual(ids, ["gluewc", "gluewc-noctalia", "gluewc-caelestia", "gluewc-macshell", "gluemac",
-                               "hyprland-ii", "nvwm", "kde-plasma", "xfce", "gnome", "cinnamon"])
+                               "hyprland-ii", "nvwm", "gluewin", "kde-plasma", "xfce", "gnome",
+                               "cinnamon", "miniserver"])
 
     def test_session_kinds(self):
         wms = {s.id for s in self.catalog.sessions if s.kind == "wm"}
         des = {s.id for s in self.catalog.sessions if s.kind == "de"}
         self.assertEqual(wms, {"gluewc", "gluewc-noctalia", "gluewc-caelestia", "gluewc-macshell",
-                               "gluemac", "hyprland-ii", "nvwm"})
+                               "gluemac", "hyprland-ii", "nvwm", "gluewin"})
         self.assertEqual(des, {"kde-plasma", "xfce", "gnome", "cinnamon"})
+        consoles = [s.id for s in self.catalog.sessions if s.kind == "console"]
+        self.assertEqual(consoles, ["miniserver"])
 
     def test_five_shells_glueqs_first(self):
         """glueqs, noctalia, macshell, caelestia, ii; each gluewc/gluemac/
@@ -186,6 +189,8 @@ class TestPositive(unittest.TestCase):
                     "gluewc-caelestia": "screenshots/gluewc-caelestia-bar.png",
                     "hyprland-ii": "screenshots/hyprland-ii-desktop.png",
                     "nvwm": "screenshots/nvwm.png",
+                    "gluewin": "screenshots/gluewin.png",
+                    "miniserver": None,          # the card draws a console prompt
                     "kde-plasma": "screenshots/kde-plasma.png",
                     "xfce": "screenshots/xfce.png",
                     "gnome": "screenshots/gnome.png",
@@ -224,6 +229,8 @@ class TestPositive(unittest.TestCase):
 
     def test_all_sessions_have_five_or_more_keybindings(self):
         for s in self.catalog.sessions:
+            if s.kind == "console":
+                continue            # a text screen: no windows to drive
             with self.subTest(session=s.id):
                 self.assertGreaterEqual(len(s.keybindings), 5, f"{s.id} has too few keybindings")
 
@@ -236,6 +243,8 @@ class TestPositive(unittest.TestCase):
 
     def test_all_sessions_have_screenshot_value(self):
         for s in self.catalog.sessions:
+            if s.kind == "console":
+                continue
             with self.subTest(session=s.id):
                 self.assertIsNotNone(s.screenshot, f"{s.id} missing screenshot")
                 self.assertIsInstance(s.screenshot, str)
@@ -285,8 +294,8 @@ class TestPositive(unittest.TestCase):
         self.assertTrue(m.name)
         self.assertTrue(m.description)
 
-    def test_eleven_sessions_five_shells_three_kernels(self):
-        self.assertEqual(len(self.catalog.sessions), 11)
+    def test_thirteen_sessions_five_shells_three_kernels(self):
+        self.assertEqual(len(self.catalog.sessions), 13)
         self.assertEqual(len(self.catalog.shells), 5)
         self.assertEqual(len(self.catalog.kernels), 3)
 
@@ -501,7 +510,8 @@ class ScreenshotFilesTest(unittest.TestCase):
                | {f"hyprland-ii-{n}.png" for n in (
                    "desktop", "search", "overview", "sidebar-right", "sidebar-left",
                    "cheatsheet")}
-               | {"nvwm.png", "kde-plasma.png", "xfce.png", "gnome.png", "cinnamon.png"})
+               | {"nvwm.png", "gluewin.png", "kde-plasma.png", "xfce.png",
+                  "gnome.png", "cinnamon.png"})
     WEB = {"kde-plasma.png", "xfce.png", "gnome.png", "cinnamon.png"}
     LICENSES = {"CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "GPL-2.0", "GPL-3.0",
                 "GPL", "CC0-1.0", "Public domain"}
@@ -553,7 +563,7 @@ class ScreenshotFilesTest(unittest.TestCase):
     def _referenced(self):
         raw = _load_raw()
         return [(e["id"], shot) for e in raw["sessions"] + raw["shells"]
-                for shot in e["screenshots"]]
+                for shot in e.get("screenshots", [])]
 
     def test_every_screenshot_is_a_png_under_screenshots_dir(self):
         for entry_id, shot in self._referenced():
@@ -605,7 +615,7 @@ class ScreenshotFilesTest(unittest.TestCase):
         prefix = "file:///usr/share/glue-installer/catalog/"
         for e in raw["sessions"]:
             with self.subTest(entry=e["id"]):
-                self.assertEqual(entries[e["id"]], [prefix + f for f in e["screenshots"]])
+                self.assertEqual(entries[e["id"]], [prefix + f for f in e.get("screenshots", [])])
         self.assertEqual(set(entries), {e["id"] for e in raw["sessions"]})
 
     def test_sources_manifest_covers_web_screenshots(self):

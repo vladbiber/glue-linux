@@ -192,7 +192,7 @@ def scheduler_item(option: SchedulerOption, selected: bool) -> Item:
                 recommended=option.default, selected=selected)
 
 
-def mode_items(mode: str, minimal) -> List[Item]:
+def mode_items(mode: str, minimal, servers=()) -> List[Item]:
     return [
         Item(id="custom", label="Custom install",
              description="Compose your system: kernel, init, window managers, "
@@ -200,6 +200,10 @@ def mode_items(mode: str, minimal) -> List[Item]:
              recommended=True, selected=mode == "custom"),
         Item(id="minimal", label=minimal.name, description=minimal.description,
              selected=mode == "minimal"),
+    ] + [
+        Item(id=s.id, label=s.name, selected=mode == s.id,
+             description=" ".join([s.description] + [f"{p}." for p in s.points]))
+        for s in servers
     ]
 
 
@@ -281,7 +285,8 @@ def disk_items(disks, device_path) -> List[Item]:
 def sessions_items(sessions, selected_ids) -> List[Item]:
     wms = [s for s in sessions if s.kind == "wm"]
     des = [s for s in sessions if s.kind == "de"]
-    return [session_item(s, s.id in selected_ids) for s in wms + des]
+    consoles = [s for s in sessions if s.kind == "console"]
+    return [session_item(s, s.id in selected_ids) for s in wms + consoles + des]
 
 
 def shell_items(session, shells_by_id, chosen) -> List[Item]:
@@ -309,8 +314,9 @@ def summary_items(w) -> List[Item]:
     if w._mode == "offline":
         _add("summary:mode", "Mode: " + OFFLINE_SUMMARY)
     else:
-        _add("summary:mode", "Mode: " + (
-            "Minimal install" if w._mode == "minimal" else "Custom install"))
+        names = {"minimal": "Minimal install", "custom": "Custom install"}
+        names.update((s.id, s.name) for s in w._catalog.servers)
+        _add("summary:mode", "Mode: " + names[w._mode])
         kernel, init = kernel_map.get(w._kernel_id), init_map.get(w._init_id)
         _add("summary:kernel", f"Kernel: {kernel.name if kernel else '(none)'}")
         _add("summary:init", f"Init: {init.name if init else '(none)'}")
@@ -325,7 +331,9 @@ def summary_items(w) -> List[Item]:
         toggle = next(t for t in w._catalog.support if t.id == tid)
         _add(f"summary:support:{tid}", f"Support: {toggle.name}")
     if w._mode != "offline":
-        _add("summary:gaming", f"Gaming Mode: {'on' if w._gaming else 'off'}")
+        # Epic Games brings Gaming Mode along (plan.resolve_plan)
+        gaming = w._gaming or "epic" in w._support_ids
+        _add("summary:gaming", f"Gaming Mode: {'on' if gaming else 'off'}")
     if w._gaming and w._catalog.gaming.schedulers:
         sched = next(o for o in w._catalog.gaming.schedulers
                      if o.id == w._scheduler)

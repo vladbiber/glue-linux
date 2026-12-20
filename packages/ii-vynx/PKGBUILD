@@ -4,9 +4,9 @@
 # ii-vynx-seed copies them into ~/.config at login. The python helpers run in
 # a venv built here with uv's Python 3.12, as the upstream installer does.
 pkgname=ii-vynx
-pkgver=r0.78e333e
-pkgrel=3
-_commit=78e333e9013647f71c6ad1d0e13f22f0fa6d64dd
+pkgver=r810.117c2cc
+pkgrel=1
+_commit=117c2cca1db143bfbccdaf6ec2e98c3ffb316761
 _shapes=e31ec4cb4ebf6a46b267f5c42eabf6874916fa16
 _pyver=3.12
 pkgdesc="The ii desktop shell (ii-vynx fork of illogical impulse) for Hyprland"
@@ -32,9 +32,8 @@ makedepends=('git' 'uv' 'gcc' 'pkgconf' 'cairo' 'gobject-introspection' 'dbus' '
 options=('!strip' '!debug')
 source=("ii::git+$url.git#commit=$_commit"
         "shapes::git+https://github.com/end-4/rounded-polygon-qmljs.git#commit=$_shapes"
-        "ii-vynx-seed"
-        "glue-weather-gps.patch")
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+        "ii-vynx-seed")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 prepare() {
     cd ii
@@ -45,9 +44,7 @@ prepare() {
     sed -i 's|home_dir .. "/.local/state/quickshell/.venv"|"/usr/lib/ii-vynx/venv"|' \
         dots/.config/hypr/hyprland/env.lua
     grep -q '"/usr/lib/ii-vynx/venv"' dots/.config/hypr/hyprland/env.lua
-    # the bar waited ~25 s at login for GeoClue: weather goes by IP location
-    # unless GPS is turned on, and only then is the GeoClue source created
-    patch -Np1 -i "$srcdir/glue-weather-gps.patch"
+    # weather goes by IP location unless GPS is turned on
     sed -i 's|property bool enableGPS: true // gps based location|property bool enableGPS: false // gps based location|' \
         dots/.config/quickshell/ii/modules/common/Config.qml
     grep -q 'property bool enableGPS: false' dots/.config/quickshell/ii/modules/common/Config.qml
@@ -68,7 +65,7 @@ prepare() {
 hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Float/Tile" })
 for i = 1, 9 do
     hl.bind("SUPER + SHIFT + code:" .. (9 + i), function()
-        hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false, silent = true }))
+        hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false }))
     end, { description = i == 1 and "Window: Send to workspace (1, 2, 3,...)" or nil })
 end
 hl.bind("SUPER + SHIFT + F1", hl.dsp.exec_cmd("glue-welcome"), { description = "Glue: Welcome and shortcuts" })

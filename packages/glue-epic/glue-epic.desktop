@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Epic Games
+Comment=Epic's official launcher (beta on Linux)
+Exec=glue-epic %u
+Icon=epic-games
+MimeType=x-scheme-handler/com.epicgames.launcher;
+StartupWMClass=EpicGamesLauncher
+Categories=Game;
+Keywords=epic;fortnite;launcher;store;
+StartupNotify=false

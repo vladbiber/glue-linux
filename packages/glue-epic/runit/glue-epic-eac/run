@@ -1,0 +1,4 @@
+#!/bin/sh
+# glue-epic-eac (runit): waits for games that need Epic's Easy Anti-Cheat service
+exec >>/var/log/glue-epic-eac.log 2>&1
+exec /usr/lib/glue-epic/eac-socket

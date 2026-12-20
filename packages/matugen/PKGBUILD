@@ -2,7 +2,7 @@
 # matugen is AUR-only upstream; the imperative-qs bar uses it for Material
 # color theming. Upstream publishes a prebuilt x86_64 binary - repack it.
 pkgname=matugen
-pkgver=4.1.0
+pkgver=4.2.0
 pkgrel=1
 pkgdesc="Material You color generation tool"
 arch=('x86_64')

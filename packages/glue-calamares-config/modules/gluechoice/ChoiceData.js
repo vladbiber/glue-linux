@@ -3,10 +3,53 @@
 .pragma library
 
 var pages = {
+  "gluepurpose": {
+    "title": "What is this computer for?",
+    "subtitle": "A server install has no desktop: you work on it over SSH or on its console.",
+    "default": "desktop",
+    "desktopOnly": false,
+    "items": [
+      {
+        "id": "desktop",
+        "name": "Desktop or laptop",
+        "description": "A computer you sit at: you pick the desktop, games and apps on the next pages.",
+        "badge": "Recommended",
+        "points": [
+          "Want both? Pick this, then tick Miniserver next to your desktop: it turns the computer into a small server from the login screen"
+        ]
+      },
+      {
+        "id": "server",
+        "name": "Server",
+        "description": "The bare minimum: a console system with no desktop, ready for remote work.",
+        "badge": "",
+        "points": [
+          "SSH is on from the first start, root cannot log in over it",
+          "Firewall on: only SSH and your own Tailscale network get in",
+          "Tailscale: run `sudo tailscale up` once and reach the server from anywhere",
+          "Never sleeps: lid, idle and power saving cannot stop it",
+          "tmux, htop, rsync, curl and disk health tools"
+        ]
+      },
+      {
+        "id": "ai-server",
+        "name": "AI and render server",
+        "description": "The server above, plus everything that puts the graphics card to work. Made for turning a gaming PC into an AI server.",
+        "badge": "",
+        "points": [
+          "Drivers for your card, picked automatically: NVIDIA with CUDA, NVENC and OpenCL, AMD with ROCm OpenCL, Intel with Quick Sync",
+          "Ollama for local AI models, downloaded at the first start (about 1.7 GB) and open only to your Tailscale network",
+          "FFmpeg for video and audio, with hardware encoding",
+          "nvtop to watch the card, uv to install Python AI tools"
+        ]
+      }
+    ]
+  },
   "gluekernel": {
     "title": "Choose the kernel",
     "subtitle": "The kernel is the core of the system. If you are not sure, keep the recommended one.",
     "default": "linux-cachyos",
+    "desktopOnly": false,
     "items": [
       {
         "id": "linux-cachyos",
@@ -35,6 +78,7 @@ var pages = {
     "title": "Choose the init system",
     "subtitle": "The init system starts your computer's services. All three work the same for everyday use; keep the recommended one if you are not sure.",
     "default": "dinit",
+    "desktopOnly": false,
     "items": [
       {
         "id": "dinit",
@@ -63,6 +107,7 @@ var pages = {
     "title": "Do you play games on this computer?",
     "subtitle": "Gaming sets everything up in one go, so games work right after the first login.",
     "default": "no-gaming",
+    "desktopOnly": true,
     "items": [
       {
         "id": "gaming",
@@ -99,10 +144,40 @@ var pages = {
       }
     ]
   },
+  "glueepic": {
+    "title": "Epic Games and Fortnite?",
+    "subtitle": "Epic's own launcher for Linux is new and still a beta. Most games work without any of this; Fortnite needs all of it.",
+    "default": "no-epic",
+    "desktopOnly": true,
+    "items": [
+      {
+        "id": "no-epic",
+        "name": "No, not now",
+        "description": "Other Epic games also run from Heroic, which comes with the gaming setup. You can add this later with `sudo pacman -S glue-epic`.",
+        "badge": "Recommended",
+        "points": []
+      },
+      {
+        "id": "epic",
+        "name": "Yes, set it up for Epic Games",
+        "description": "Epic's official launcher, the kernel that Easy Anti-Cheat accepts and Epic's anti-cheat service.",
+        "badge": "Beta",
+        "points": [
+          "Turns on the gaming setup and Secure Boot too",
+          "After the first restart open \"Epic Games\" from the menu: it finishes the setup and tells you what is missing",
+          "The computer must start in UEFI mode and have Secure Boot, TPM 2.0 and VT-d or AMD-Vi (IOMMU) turned on in the firmware settings",
+          "NVIDIA cards: GeForce GTX 900 or newer",
+          "Fortnite starts from its own boot, \"Restart into Fortnite mode\" in the menu; the normal start stays as it is",
+          "Epic does not officially support Glue Linux: an update from Epic can break it"
+        ]
+      }
+    ]
+  },
   "glueoffice": {
     "title": "Do you want an office suite?",
     "subtitle": "Documents, spreadsheets and presentations that open and save Microsoft Office files.",
     "default": "no-office",
+    "desktopOnly": true,
     "items": [
       {
         "id": "office",
@@ -128,6 +203,7 @@ var pages = {
     "title": "Set up Secure Boot?",
     "subtitle": "Secure Boot lets the computer start only a boot menu and kernel signed with your own keys. Most people can leave it off.",
     "default": "no-secureboot",
+    "desktopOnly": false,
     "items": [
       {
         "id": "no-secureboot",
@@ -154,6 +230,7 @@ var pages = {
     "title": "How much protection do you want?",
     "subtitle": "Disk encryption is chosen on the Partitions page, where you set its passphrase. Everything else here can be changed later in Settings; encryption cannot.",
     "default": "security-basic",
+    "desktopOnly": false,
     "items": [
       {
         "id": "security-basic",

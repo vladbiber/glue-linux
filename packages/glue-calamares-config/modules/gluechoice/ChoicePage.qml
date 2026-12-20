@@ -1,4 +1,4 @@
-// Glue Linux: one-choice page with big cards (kernel, init, gaming).
+// Glue Linux: one-choice page with big cards (purpose, kernel, init, gaming...).
 // Writes packagechooser_<pageId> = the picked id, read by glueinstall.
 import QtQuick
 import QtQuick.Controls
@@ -11,6 +11,8 @@ Item {
     property string pageId: ""
     readonly property var spec: Data.pages[pageId]
     property string picked: spec ? spec.default : ""
+    // a server has no use for this page (gluepurpose comes before it)
+    property bool skipped: false
 
     readonly property color colBg: "#FFFFFF"
     readonly property color colCard: "#F7F8FA"
@@ -24,6 +26,14 @@ Item {
         picked = id
         Global.insert("packagechooser_" + pageId, id)
     }
+    function onActivate() {
+        var purpose = Global.value("packagechooser_gluepurpose")
+        skipped = spec !== undefined && spec.desktopOnly
+                  && purpose !== undefined && purpose !== "desktop"
+        // Epic needs Secure Boot; glueinstall turns it on either way
+        if (pageId === "gluesecureboot" && Global.value("packagechooser_glueepic") === "epic")
+            pick("secureboot")
+    }
     Component.onCompleted: if (spec) Global.insert("packagechooser_" + pageId, picked)
 
     Rectangle { anchors.fill: parent; color: page.colBg }
@@ -34,6 +44,8 @@ Item {
         spacing: 6
 
         Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
             text: page.spec ? page.spec.title : ""
             color: page.colText
             font.pixelSize: 22
@@ -44,11 +56,13 @@ Item {
             wrapMode: Text.WordWrap
             color: page.colMuted
             font.pixelSize: 13
-            text: page.spec ? page.spec.subtitle : ""
+            text: page.skipped ? "Not needed on a server. Press Next."
+                               : (page.spec ? page.spec.subtitle : "")
         }
 
         ScrollView {
             id: scroller
+            visible: !page.skipped
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.topMargin: 8
@@ -146,5 +160,6 @@ Item {
                 }
             }
         }
+        Item { visible: page.skipped; Layout.fillHeight: true }
     }
 }

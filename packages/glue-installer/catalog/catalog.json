@@ -833,6 +833,119 @@
       "disk": "about 480 MB"
     },
     {
+      "id": "gluewin",
+      "name": "WinGlue (gluewin)",
+      "kind": "wm",
+      "description": "Looks and works like Windows 11: a centered taskbar, Start menu, Snap layouts, quick settings, notifications and its own Settings app, in one tiny X11 window manager. The easiest choice if you come from Windows.",
+      "ease": 5,
+      "lightness": 5,
+      "keybindings": [
+        {
+          "keys": "Super",
+          "action": "Open the Start menu"
+        },
+        {
+          "keys": "Super+Return",
+          "action": "Open terminal (alacritty)"
+        },
+        {
+          "keys": "Super+E",
+          "action": "Open file manager"
+        },
+        {
+          "keys": "Super+Q",
+          "action": "Close focused window"
+        },
+        {
+          "keys": "Super+F",
+          "action": "Toggle fullscreen"
+        },
+        {
+          "keys": "Super+Tab",
+          "action": "Task View"
+        },
+        {
+          "keys": "Super+Shift+←→",
+          "action": "Snap window to the left/right half"
+        },
+        {
+          "keys": "Super+Shift+↑↓",
+          "action": "Maximize / minimize window"
+        },
+        {
+          "keys": "Super+1-9",
+          "action": "Switch to desktop 1-9"
+        },
+        {
+          "keys": "Super+Shift+1-9",
+          "action": "Move window to desktop 1-9"
+        },
+        {
+          "keys": "Super+Ctrl+←→",
+          "action": "Previous / next desktop"
+        },
+        {
+          "keys": "Super+T",
+          "action": "Turn tiling on or off"
+        },
+        {
+          "keys": "Super+A",
+          "action": "Quick settings"
+        },
+        {
+          "keys": "Super+I",
+          "action": "Open Settings"
+        },
+        {
+          "keys": "Super+N",
+          "action": "Notifications"
+        },
+        {
+          "keys": "Super+P",
+          "action": "Project to another screen"
+        },
+        {
+          "keys": "Super+D",
+          "action": "Show the desktop"
+        },
+        {
+          "keys": "Super+Space",
+          "action": "Next keyboard layout"
+        },
+        {
+          "keys": "Super+L",
+          "action": "Lock the screen"
+        },
+        {
+          "keys": "Alt+Tab",
+          "action": "Switch between windows"
+        }
+      ],
+      "screenshots": [
+        "screenshots/gluewin.png"
+      ],
+      "packages": [
+        "gluewin",
+        "polkit-gnome",
+        "nautilus",
+        "loupe",
+        "celluloid",
+        "papers",
+        "i3lock",
+        "maim",
+        "xclip",
+        "pavucontrol",
+        "arandr",
+        "zenity"
+      ],
+      "services": [],
+      "shell_choices": [],
+      "session_type": "x11",
+      "exec": "gluewin-session",
+      "idle_ram": "about 200 MB",
+      "disk": "about 500 MB"
+    },
+    {
       "id": "kde-plasma",
       "name": "KDE Plasma",
       "kind": "de",
@@ -1047,6 +1160,102 @@
       "exec": "cinnamon-session",
       "idle_ram": "about 580 MB",
       "disk": "about 700 MB"
+    },
+    {
+      "id": "miniserver",
+      "name": "Miniserver",
+      "kind": "console",
+      "description": "Not a desktop: a login choice that turns the computer into a small server while you use it. A plain console with SSH on, the lid can be closed, the screen turns off by itself, and after 15 idle minutes the machine sleeps until a network wake-up. Pick it next to a desktop and switch at the login screen.",
+      "ease": 2,
+      "lightness": 5,
+      "keybindings": [
+        {
+          "keys": "exit",
+          "action": "Go back to the login screen"
+        },
+        {
+          "keys": "Ctrl+Alt+F2",
+          "action": "Another console"
+        }
+      ],
+      "screenshot": null,
+      "packages": [
+        "openssh",
+        "tmux",
+        "htop"
+      ],
+      "services": [
+        "sshd"
+      ],
+      "shell_choices": [],
+      "session_type": "tty",
+      "exec": "/usr/bin/glue-miniserver",
+      "idle_ram": "about 20 MB",
+      "disk": "about 10 MB"
+    }
+  ],
+  "servers": [
+    {
+      "id": "server",
+      "name": "Server",
+      "description": "The bare minimum: a console system with no desktop, ready for remote work.",
+      "points": [
+        "SSH is on from the first start, root cannot log in over it",
+        "Firewall on: only SSH and your own Tailscale network get in",
+        "Tailscale: run `sudo tailscale up` once and reach the server from anywhere",
+        "Never sleeps: lid, idle and power saving cannot stop it",
+        "tmux, htop, rsync, curl and disk health tools"
+      ],
+      "packages": [
+        "openssh",
+        "tailscale",
+        "tmux",
+        "htop",
+        "rsync",
+        "curl",
+        "smartmontools",
+        "glue-server"
+      ],
+      "services": [
+        "sshd",
+        "tailscaled"
+      ],
+      "gpu_compute": false
+    },
+    {
+      "id": "ai-server",
+      "name": "AI and render server",
+      "description": "The server above, plus everything that puts the graphics card to work. Made for turning a gaming PC into an AI server.",
+      "points": [
+        "Drivers for your card, picked automatically: NVIDIA with CUDA, NVENC and OpenCL, AMD with ROCm OpenCL, Intel with Quick Sync",
+        "Ollama for local AI models, downloaded at the first start (about 1.7 GB) and open only to your Tailscale network",
+        "FFmpeg for video and audio, with hardware encoding",
+        "nvtop to watch the card, uv to install Python AI tools"
+      ],
+      "packages": [
+        "openssh",
+        "tailscale",
+        "tmux",
+        "htop",
+        "rsync",
+        "curl",
+        "smartmontools",
+        "glue-server",
+        "nvtop",
+        "ffmpeg",
+        "uv",
+        "vulkan-icd-loader",
+        "vulkan-tools",
+        "ocl-icd",
+        "clinfo",
+        "zstd"
+      ],
+      "services": [
+        "sshd",
+        "tailscaled",
+        "glue-ollama"
+      ],
+      "gpu_compute": true
     }
   ],
   "shells": [
@@ -1174,6 +1383,16 @@
       "description": "ONLYOFFICE Desktop Editors: documents, spreadsheets and presentations with the same ribbon tabs as Word, Excel and PowerPoint, and close .docx/.xlsx/.pptx compatibility. Free and open source. About 300 MB to download.",
       "packages": [
         "onlyoffice-bin"
+      ],
+      "services": [],
+      "default": false
+    },
+    {
+      "id": "epic",
+      "name": "Epic Games and Fortnite (beta)",
+      "description": "Epic's own launcher for Linux, the kernel Easy Anti-Cheat accepts and Epic's anti-cheat service. After the first restart, open \"Epic Games\" from the menu to finish: it needs UEFI, Secure Boot, TPM 2.0, the IOMMU (VT-d / AMD-Vi) and, with NVIDIA, a GTX 900 or newer. Epic's Linux support is a beta and Epic does not officially support Glue Linux.",
+      "packages": [
+        "glue-epic"
       ],
       "services": [],
       "default": false

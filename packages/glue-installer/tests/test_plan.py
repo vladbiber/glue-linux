@@ -711,7 +711,8 @@ class TestGreeterProfile(unittest.TestCase):
                    "gluemac", "hyprland-ii", "gnome", "kde-plasma"}
         for session in catalog.sessions:
             self.assertIsNotNone(session.exec, session.id)
-            expected = "wayland" if session.id in wayland else "x11"
+            expected = ("wayland" if session.id in wayland
+                        else "tty" if session.id == "miniserver" else "x11")
             self.assertEqual(session.session_type, expected, session.id)
         for shell in catalog.shells:
             if shell.id in ("gluemac-shell", "ii"):
@@ -816,6 +817,15 @@ class TestGamingFilesAndPrimeRun(unittest.TestCase):
         session_cfg = next(f for f in plan.files
                            if f.path == "/etc/glue/session.conf")
         self.assertIn("shell.gluewc=glueqs", session_cfg.content)
+
+    def test_login_default_is_first_session_in_catalog_order(self):
+        catalog = load_catalog(_CATALOG_PATH)
+        plan = resolve_plan(catalog, Selection(
+            "linux-cachyos", "dinit", ["miniserver", "gluewin", "gluewc"],
+            {"gluewc": "glueqs"}, [], False, False))
+        default = next(f for f in plan.files
+                       if f.path == "/etc/glue/default-session")
+        self.assertEqual("gluewc\n", default.content)
 
 
 # ---------------------------------------------------------------------------

@@ -22,11 +22,15 @@ for f in $files; do
 done
 left=$(grep -rlE 'property (list<)?Hyprland(Monitor|Toplevel|Workspace)' "$dir" || true)
 [ -z "$left" ] || { echo "apply.sh: typed Hyprland properties left in: $left" >&2; exit 1; }
-# the bar exists before gluewc's state file is read: no monitor yet
-grep -q 'monitor.activeWorkspace?.id' "$dir/modules/bar/components/workspaces/Workspaces.qml" || {
-    echo "apply.sh: Workspaces.qml activeWsId line moved" >&2; exit 1; }
-sed -i 's/monitor\.activeWorkspace?\.id/monitor?.activeWorkspace?.id/' \
-    "$dir/modules/bar/components/workspaces/Workspaces.qml"
+# every Hypr.x the shell reads has to exist in our service
+for n in $(grep -rhoE '\bHypr\.[A-Za-z]+' --include='*.qml' "$dir" | sort -u | cut -d. -f2); do
+    grep -qE "(property (alias|var|bool|int|string)|function) $n\b" "$here/services/Hypr.qml" || {
+        echo "apply.sh: services/Hypr.qml has no $n" >&2; exit 1; }
+done
+for n in $(grep -rhoE '\bHypr\.extras\.[A-Za-z]+' --include='*.qml' "$dir" | sort -u | cut -d. -f3); do
+    grep -q "function $n(" "$here/services/Hypr.qml" || {
+        echo "apply.sh: services/Hypr.qml extras has no $n" >&2; exit 1; }
+done
 # the lock background: a screencopy of a locked gluewc output takes
 # quickshell down (Qt Wayland, handleScreensChanged), the wallpaper does not
 f=$dir/modules/lock/LockSurface.qml

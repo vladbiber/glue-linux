@@ -1,0 +1,47 @@
+#!/bin/sh
+# service start|stop|running|stop-daemon|enable|disable: the glue-epic-eac
+# service on dinit, runit and OpenRC
+NAME=glue-epic-eac
+init=$(cat /proc/1/comm)
+
+running() { # somebody listens on the anti-cheat socket
+    awk '$4 == "00010000" && $5 == "0005" && $8 == "@easyanticheat_eos" {f = 1} END {exit !f}' /proc/net/unix
+}
+
+case ${1:-} in
+running) running ;;
+start)
+    running && exit 0
+    case $init in
+    dinit) dinitctl start $NAME >/dev/null ;;
+    runit) [ -e /etc/runit/runsvdir/default/$NAME ] || "$0" enable
+           sv up /run/runit/service/$NAME 2>/dev/null ;;
+    *) rc-service -q $NAME start ;;
+    esac
+    # runit needs up to 5 s to notice a new service
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        running && exit 0
+        sleep 0.5
+    done
+    exit 1 ;;
+stop)
+    case $init in
+    dinit) dinitctl stop $NAME >/dev/null ;;
+    runit) sv down /run/runit/service/$NAME ;;
+    *) rc-service -q $NAME stop ;;
+    esac ;;
+stop-daemon)
+    pid=$(cat /run/glue-epic/pid 2>/dev/null) || exit 0
+    case "$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" in
+    *glue-epic/eac-socket*) kill -USR1 "$pid" ;;
+    esac ;;
+enable)
+    case $init in
+    dinit) ln -sfn ../$NAME /etc/dinit.d/boot.d/$NAME ;;
+    runit) ln -sfn /etc/runit/sv/$NAME /etc/runit/runsvdir/default/$NAME ;;
+    *) rc-update -q add $NAME default ;;
+    esac ;;
+disable)
+    rm -f /etc/dinit.d/boot.d/$NAME /etc/runit/runsvdir/default/$NAME /etc/runlevels/default/$NAME ;;
+*) exit 2 ;;
+esac

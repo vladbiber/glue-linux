@@ -114,7 +114,7 @@ class TestUefiDiskPlan(unittest.TestCase):
     def test_partition_creation_commands(self):
         argvs = _argvs(self.steps)
         self.assertIn(
-            ["sgdisk", "-n", "1:0:+512M", "-t", "1:ef00", "/dev/sda"], argvs)
+            ["sgdisk", "-n", "1:0:+1G", "-t", "1:ef00", "/dev/sda"], argvs)
         self.assertIn(
             ["sgdisk", "-n", "2:0:0", "-t", "2:8300", "/dev/sda"], argvs)
 

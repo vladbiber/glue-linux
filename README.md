@@ -16,11 +16,19 @@ easy enough for someone who has never installed Linux.
   kernel and the gaming packages come from CachyOS's v3 builds.
 - **Graphical installer:** Calamares with Glue's own pages for the network,
   the desktops, the kernel, the init system and gaming.
-- **Eleven desktops, install as many as you like:** gluewc + glueqs (default),
+- **Twelve desktops, install as many as you like:** gluewc + glueqs (default),
   gluewc + Noctalia, gluewc + Caelestia, gluewc + MacShell, Glue Mac,
-  Hyprland + ii, nvwm, KDE Plasma, XFCE, GNOME and Cinnamon. Several of them
-  can be installed at the same time, side by side; the login screen lets you
+  WinGlue, Hyprland + ii, nvwm, KDE Plasma, XFCE, GNOME and Cinnamon. Several of
+  them can be installed at the same time, side by side; the login screen lets you
   pick which one to start each time.
+- **Miniserver mode:** one more choice on the login screen. The same computer
+  becomes a quiet server you reach over SSH, with the screen off and no
+  desktop running, until you log in to a desktop again.
+- **Server installs:** a bare server (SSH, firewall, Tailscale, no desktop at
+  all) or an AI and render server for a gaming PC, with the drivers for its
+  graphics card, Ollama and FFmpeg. See [Servers](#servers).
+- **Epic Games (beta):** Epic's own launcher and what Fortnite needs to start.
+  See [Epic Games and Fortnite](#epic-games-and-fortnite-beta).
 - **Glue Handheld (in progress):** an edition for the Steam Deck and the ROG
   Ally, driven entirely with the controller and the touchscreen. A clean
   console-style login with the desktop picker in a corner, and four
@@ -38,25 +46,26 @@ easy enough for someone who has never installed Linux.
 
 ## Download
 
-**[Glue Linux Beta 2026-12-09](https://archive.org/details/glue-runit-20261209-x86_64)**
-(`glue-runit-20261209-x86_64.iso`, 3.1 GB, on the Internet Archive):
-[direct download](https://archive.org/download/glue-runit-20261209-x86_64/glue-runit-20261209-x86_64.iso)
-or [torrent](https://archive.org/download/glue-runit-20261209-x86_64/glue-runit-20261209-x86_64_archive.torrent),
+**[Glue Linux Beta 2026-12-20](https://archive.org/details/glue-runit-20261220-x86_64)**
+(`glue-runit-20261220-x86_64.iso`, 3.2 GB, on the Internet Archive):
+[direct download](https://archive.org/download/glue-runit-20261220-x86_64/glue-runit-20261220-x86_64.iso)
+or [torrent](https://archive.org/download/glue-runit-20261220-x86_64/glue-runit-20261220-x86_64_archive.torrent),
 usually the faster of the two.
 
 **[Glue Handheld 2026-12-09](https://archive.org/details/glue-runit-20261209-x86_64-handheld)**
 (`glue-runit-20261209-x86_64-handheld.iso`, 3.3 GB), the edition for the Steam Deck and the ROG Ally:
 [direct download](https://archive.org/download/glue-runit-20261209-x86_64-handheld/glue-runit-20261209-x86_64-handheld.iso)
 or [torrent](https://archive.org/download/glue-runit-20261209-x86_64-handheld/glue-runit-20261209-x86_64-handheld_archive.torrent).
-It has only been tested in a virtual machine so far, not on a real handheld.
+It has only been tested in a virtual machine so far, not on a real handheld,
+and it does not have the server installs and the Epic Games page yet.
 
 Download the `.sha256` and `.sig` files next to the ISO and check it:
 
 ```sh
-sha256sum -c glue-runit-20261209-x86_64.iso.sha256
+sha256sum -c glue-runit-20261220-x86_64.iso.sha256
 curl -LO https://raw.githubusercontent.com/vladbiber/glue-linux/main/packages/glue-keyring/glue.gpg
 gpg --import glue.gpg
-gpg --verify glue-runit-20261209-x86_64.iso.sig glue-runit-20261209-x86_64.iso
+gpg --verify glue-runit-20261220-x86_64.iso.sig glue-runit-20261220-x86_64.iso
 ```
 
 For the handheld ISO use the same commands with `glue-runit-20261209-x86_64-handheld`.
@@ -77,13 +86,15 @@ Boot the ISO (Ventoy works). The live desktop opens **Glue Welcome**; press
    from it, Glue adds its entries at the end of that menu and keeps a backup
    of the original `limine.conf`. Other operating systems found on the disks
    get their own entries.
-3. **Desktop:** cards with a preview, how light each desktop is and how much
+3. **What the computer is for:** a desktop, a server, or an AI and render
+   server. The pages about desktops and gaming are skipped for a server.
+4. **Desktop:** cards with a preview, how light each desktop is and how much
    memory it uses when idle. Pick one or more.
-4. **Kernel** and **init system** (the defaults are fine for most people).
-5. **Gaming:** yes or no.
+5. **Kernel** and **init system** (the defaults are fine for most people).
+6. **Gaming:** yes or no, and **Epic Games**, off by default.
 
-The app store, Bluetooth, PipeWire, NetworkManager, zram swap, Wi-Fi
-regulatory data and microcode are always installed. SSDs are mounted with
+With a desktop you always get the app store, Bluetooth, PipeWire,
+NetworkManager, zram swap, Wi-Fi regulatory data and microcode. SSDs are mounted with
 TRIM, everything with `noatime`.
 
 ### Graphics on the live system
@@ -116,6 +127,50 @@ dedicated GPU of a hybrid laptop.
   videos in Celluloid and PDFs in Papers, even when KDE or Cinnamon are
   installed next to them.
 
+## Servers
+
+Both server installs come without a desktop or a login screen, and with SSH on
+from the first start. The firewall lets in only SSH and your own Tailscale
+network. Root cannot log in over SSH, and the computer never goes to sleep,
+also with a laptop's lid closed.
+
+```sh
+sudo tailscale up            # once: reach the server from anywhere
+glue-server                  # its addresses, the graphics card, what is running
+sudo glue-server keys-only   # SSH keys only, no passwords (after ssh-copy-id)
+```
+
+The **AI and render server** adds the driver for your card (NVIDIA with CUDA,
+NVENC and OpenCL, AMD with ROCm OpenCL, Intel with Quick Sync), FFmpeg with
+hardware encoding, nvtop and `uv` for Python tools.
+[Ollama](https://ollama.com) is downloaded at the first start (about 1.7 GB);
+then `ollama run llama3.2` works on the server, and port 11434 answers on your
+Tailscale network only. `sudo glue-server ai-update` gets a newer Ollama.
+
+Docker, Blender, the CUDA toolkit and ComfyUI are not included; install them
+when you need them (`sudo pacman -S docker blender cuda`).
+
+## Epic Games and Fortnite (beta)
+
+Epic has its own launcher for Linux, in beta. Epic does not officially support
+Glue Linux, so an Epic update can break this at any time.
+
+Tick **Epic Games** in the installer, or later `sudo pacman -S glue-epic`. Then
+open *Epic Games* from the menu. The launcher itself works right away. Fortnite
+and other Easy Anti-Cheat games also need:
+
+- Glue installed in UEFI mode, with TPM 2.0 and the IOMMU (VT-d or AMD-Vi) on
+- Secure Boot on; `glue-epic` sets up the keys and tells you what to change in
+  the firmware settings
+- with NVIDIA, a GeForce 900 or newer
+- a second boot with the CachyOS kernel that Easy Anti-Cheat accepts, and
+  Epic's anti-cheat service. `glue-epic` installs both, after asking; the
+  service is closed source and runs as root
+
+Your normal boot stays the default one. *Restart into Fortnite mode* in the menu
+starts the other one once. `glue-epic status` shows what is missing and
+`glue-epic remove` undoes all of it.
+
 ## The [glue] repository
 
 Glue's own packages live in a signed pacman repository,
@@ -141,7 +196,8 @@ sudo pacman -S ctify      # or: yay -S ctify
 
 ## Known limitations
 
-- Secure Boot has to be turned off in the firmware settings.
+- Secure Boot has to be off to start the installer. On the installed system
+  `sudo glue-secureboot enable` sets it up with your own keys.
 - The install downloads its packages, so it needs an internet connection.
 - With disk encryption only the root partition is encrypted; /boot (the EFI
   partition) stays readable, because Limine cannot open LUKS.
@@ -208,9 +264,12 @@ glue-linux/
     ├── glue-boot/              # Limine config generator and pacman hooks
     ├── glue-branding/          # wallpaper, os-release, terminal and rofi themes
     ├── glue-settings/          # sysctl and udev tuning
-    ├── gluewc/, glueqs/, nvwm/ # desktops
+    ├── glue-server/            # server installs: Ollama service, firewall, glue-server
+    ├── glue-epic/              # Epic Games Launcher and Easy Anti-Cheat setup
+    ├── gluewc/, glueqs/, gluewin/, nvwm/ # desktops
     ├── glue-keyring/           # signing key of the [glue] repository
     ├── ctify/, spotc/, creader/, librespot/  # optional apps of the repository
+    ├── calamares/, pahole/     # rebuilds that fix Artix and CachyOS packages
     └── scx-scheds/, ananicy-cpp/, lib32-mangohud/, ... # gaming pieces without systemd
 ```
 
@@ -221,7 +280,7 @@ generated from it (`python -m glue_installer.calamares_config`).
 ## Tests
 
 The install logic, the generated Calamares files, the boot menu generator and
-Glue Welcome are covered by about 1100 tests that run without root:
+Glue Welcome are covered by about 1300 tests that run without root:
 
 ```sh
 sh scripts/gate.sh

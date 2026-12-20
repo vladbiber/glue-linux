@@ -35,14 +35,15 @@ def session_runtime_packages(sessions: Iterable[Session]) -> Set[str]:
     """Return the bar runtime packages for the WM sessions in `sessions`.
 
     Desktop environments (kind "de") contribute nothing: KDE/GNOME/XFCE/
-    Cinnamon ship their own power, brightness and portal stacks. Raises
+    Cinnamon ship their own power, brightness and portal stacks. A console
+    session has no bar at all. Raises
     TypeError if an element is not a Session, ValueError on unknown kinds.
     """
     packages: Set[str] = set()
     for session in sessions:
         if not isinstance(session, Session):
             raise TypeError(f"expected Session, got {type(session).__name__}")
-        if session.kind == "de":
+        if session.kind in ("de", "console"):
             continue
         if session.kind != "wm":
             raise ValueError(f"session '{session.id}': unknown kind '{session.kind}'")

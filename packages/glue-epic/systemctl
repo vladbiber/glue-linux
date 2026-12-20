@@ -1,0 +1,33 @@
+#!/bin/sh
+# Stand-in for the few systemctl calls of Epic's anti-cheat setup. Only Epic's
+# programs see it (it is not in the normal PATH); anything else is refused.
+SERVICE=/usr/lib/glue-epic/service
+verb=
+units=
+for arg in "$@"; do
+    case $arg in
+    --version) echo "systemd 257 (glue-epic stand-in)"; exit 0 ;;
+    -*) ;;
+    *) if [ -z "$verb" ]; then verb=$arg; else units="$units $arg"; fi ;;
+    esac
+done
+[ "$verb" = daemon-reload ] && exit 0
+for unit in $units; do
+    case $unit in
+    easyanticheat_eos|easyanticheat_eos.service|easyanticheat_eos.socket|'easyanticheat_eos.*') ;;
+    *) echo "glue-epic: systemctl $verb $unit is not supported here" >&2; exit 1 ;;
+    esac
+    case $verb in
+    start|enable) "$SERVICE" start || exit 1 ;;
+    restart|try-restart) "$SERVICE" stop-daemon; "$SERVICE" start || exit 1 ;;
+    stop|disable)
+        case $unit in
+        *.service|easyanticheat_eos) "$SERVICE" stop-daemon ;;
+        *) "$SERVICE" stop ;;
+        esac ;;
+    is-active|is-enabled|status) "$SERVICE" running || { echo inactive; exit 3; }
+        [ "$verb" = is-enabled ] && echo enabled || echo active ;;
+    *) echo "glue-epic: systemctl $verb is not supported here" >&2; exit 1 ;;
+    esac
+done
+[ -n "$units" ]

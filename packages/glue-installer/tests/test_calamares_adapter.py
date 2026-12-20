@@ -208,7 +208,7 @@ class TestParityWithTui(unittest.TestCase):
         swap = swap_plan(ram, root_bytes, False, "zram" if sel.swap_mode == "auto"
                          else sel.swap_mode)
         plan = resolve_plan(_CATALOG, sel, swap=swap, ram_bytes=ram)
-        boot = PartitionSpec(1, "/dev/sda1", "ef00", "+512M", "vfat", "/boot")
+        boot = PartitionSpec(1, "/dev/sda1", "ef00", "+1G", "vfat", "/boot")
         root = PartitionSpec(2, "/dev/sda2", "8300", "0", "ext4", "/")
         parts = (boot, root) if firmware == "uefi" else (root,)
         disk = DiskPlan("/dev/sda", firmware, parts, mode="existing")

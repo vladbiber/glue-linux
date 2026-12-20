@@ -1,0 +1,199 @@
+#!/bin/bash
+# glue-epic - Epic Games on Glue Linux (beta, not supported by Epic)
+#
+#   glue-epic            start the Epic Games Launcher; the first time, set it up
+#   glue-epic setup      set up the launcher and what Fortnite needs, step by step
+#   glue-epic fortnite   restart into the mode Easy Anti-Cheat accepts
+#   glue-epic status     what is ready and what is missing
+#   glue-epic remove     undo all of it
+#
+# The launcher is Epic's own AppImage. Fortnite needs two more things: a boot
+# that Easy Anti-Cheat trusts (glue-eac, after glue-secureboot) and Epic's
+# anti-cheat service, which expects systemd; /usr/lib/glue-epic stands in for it.
+set -euo pipefail
+
+LIB=/usr/lib/glue-epic
+APP_URL=https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.AppImage
+EAC_URL=https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup
+EAC_SETUP=/var/lib/glue-epic/easyanticheat_eos_setup
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/glue-epic
+# the launcher updates itself and may rename its file
+APP=$(ls -t "$DATA"/*.AppImage 2>/dev/null | head -n 1 || true)
+LATER=$DATA/without-fortnite
+EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+say()  { printf '%s\n' "$*"; }
+step() { printf '\n==> %s\n' "$*"; }
+die()  { printf 'glue-epic: %s\n' "$*" >&2; exit 1; }
+
+efivar_on() {
+    [ "$(tail -c +5 "/sys/firmware/efi/efivars/$1-$EFI_GLOBAL" 2>/dev/null | od -An -tu1 | tr -d ' ')" = 1 ]
+}
+has_tpm()     { [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ]; }
+has_iommu()   { compgen -G '/sys/firmware/acpi/tables/DMAR*' >/dev/null || compgen -G '/sys/firmware/acpi/tables/IVRS*' >/dev/null; }
+old_nvidia()  { pacman -Qq nvidia-470xx-utils >/dev/null 2>&1; }
+secure_boot() { efivar_on SecureBoot && ! efivar_on SetupMode; }
+boot_ready()  { [ -x /usr/lib/glue-eac/eac-status ]; }    # the last thing glue-eac installs
+service_ready() { [ -x /usr/local/bin/easyanticheat_eos ] && [ -e "/var/lib/easyanticheat_eos/authorizedusers/$1" ]; }
+in_eac_boot() { [[ "$(uname -r)" == *cachyos-eac* ]]; }
+
+line() { # line TEXT COMMAND...: a requirement and whether it is met
+    local text=$1
+    shift
+    if "$@"; then say "  [ok]      $text"; else say "  [missing] $text"; return 1; fi
+}
+
+requirements() { # what only the firmware or the hardware can give
+    local ok=0
+    line "started in UEFI mode" test -d /sys/firmware/efi || { ok=1; say "            Glue must be installed in UEFI mode"; }
+    line "TPM 2.0" has_tpm || { ok=1; say "            turn it on in the firmware settings (Intel PTT, AMD fTPM)"; }
+    line "IOMMU" has_iommu || { ok=1; say "            turn on VT-d (Intel) or AMD-Vi / IOMMU (AMD) in the firmware settings"; }
+    if old_nvidia; then ok=1; say "  [missing] a newer graphics card: NVIDIA needs a GeForce 900 or later"; fi
+    return $ok
+}
+
+status() {
+    say "Epic Games Launcher"
+    line "launcher downloaded" test -x "$APP" || true
+    say "Fortnite and other Easy Anti-Cheat games"
+    requirements || true
+    line "Secure Boot on" secure_boot || true
+    line "Fortnite mode (the EAC boot)" boot_ready || true
+    line "Epic's anti-cheat service" service_ready "$(id -u)" || true
+    if in_eac_boot; then say "This is Fortnite mode."; else say "This is the normal mode, where Easy Anti-Cheat refuses to run."; fi
+}
+
+get_launcher() {
+    [ -x "$APP" ] && return
+    APP=$DATA/EpicGamesLauncher-x86_64.AppImage
+    step "Downloading the Epic Games Launcher from Epic (170 MB)"
+    mkdir -p "$DATA"
+    curl -fL --retry 3 --progress-bar -o "$APP.part" "$APP_URL" || die "the download failed, try again later"
+    chmod 755 "$APP.part"
+    mv "$APP.part" "$APP"
+}
+
+launch() {
+    [ -x "$APP" ] || die "the launcher is not downloaded yet, run: glue-epic setup"
+    if boot_ready && ! in_eac_boot; then
+        notify-send -a "Epic Games" "Fortnite needs Fortnite mode" \
+            "Use \"Restart into Fortnite mode\" from the menu. Other games run here." 2>/dev/null || true
+    fi
+    PATH=$LIB/bin:$PATH LD_LIBRARY_PATH=$LIB/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec "$APP" "$@"
+}
+
+in_terminal() { # from the menu there is no terminal to talk in
+    if [ -t 0 ] && [ -t 1 ]; then "$0" "$@"; else exec alacritty -T "Epic Games" -e "$0" "$@"; fi
+}
+
+pause() { if [ -t 0 ]; then read -r -p "Press Enter to close. " _ || true; fi; }
+
+# as root: 0 = ready, 10 = the user has to do something in the firmware first
+system_setup() {
+    local uid=$1
+    if ! secure_boot; then
+        step "Secure Boot"
+        glue-secureboot enable
+        return 10
+    fi
+    step "Fortnite mode"
+    glue-eac -y
+    step "Epic's anti-cheat service"
+    install -d -m 755 /var/lib/glue-epic /usr/lib/systemd/system
+    # curl's AppArmor profile only writes to home and tmp dirs
+    part=/var/tmp/glue-epic-eac.part
+    curl -fsSL --retry 3 -o "$part" "$EAC_URL" || die "Epic's anti-cheat service could not be downloaded"
+    chmod 755 "$part"
+    mv "$part" "$EAC_SETUP"
+    "$LIB/service" enable
+    "$LIB/service" start || die "the anti-cheat socket did not start"
+    PATH=$LIB/bin:$PATH LD_LIBRARY_PATH=$LIB/lib "$EAC_SETUP" install standalone --uid="$uid"
+    service_ready "$uid" || die "Epic's anti-cheat service did not install"
+}
+
+setup() {
+    local answer rc=0
+    say "Epic Games on Glue Linux. Epic's Linux support is a beta, and Epic does not"
+    say "officially support Glue Linux: an Epic update can break it at any time."
+    get_launcher
+    if boot_ready && service_ready "$(id -u)"; then
+        step "Everything is ready"
+    else
+        step "Fortnite and other Easy Anti-Cheat games need more"
+        if ! requirements; then
+            say
+            say "Until that is fixed, the launcher and games without Easy Anti-Cheat still work."
+            touch "$LATER"
+            pause
+            return
+        fi
+        say
+        say "Glue can now set up Secure Boot, a second boot with the CachyOS kernel that"
+        say "Easy Anti-Cheat accepts, and Epic's anti-cheat service. Your normal boot stays"
+        say "the default one. Epic's service is closed source and runs as root."
+        read -r -p "Set it up now? [Y/n] " answer || answer=n
+        if [[ "$answer" == [nN]* ]]; then
+            touch "$LATER"
+            say "Fine. Later: glue-epic setup"
+        else
+            rm -f "$LATER"
+            sudo "$0" system-setup "$(id -u)" || rc=$?
+            case $rc in
+            0) step "Ready"
+               say "Open \"Restart into Fortnite mode\" from the menu, then Epic Games, and install Fortnite." ;;
+            10) step "One step is left for you"
+               say "Follow the Secure Boot steps above, then open Epic Games again: it continues from here."
+               pause
+               return ;;
+            *) say "Something went wrong, see above. Run \"glue-epic setup\" to try again."
+               touch "$LATER"
+               pause
+               return 1 ;;
+            esac
+        fi
+    fi
+    pause
+    # the launcher outlives this terminal
+    setsid -f "$0" >/dev/null 2>&1
+}
+
+remove() {
+    [ "$(id -u)" -ne 0 ] || die "run it as your own user, it asks for the password itself"
+    sudo "$0" system-remove "$(id -u)"
+    rm -rf "$DATA"
+    say "Removed. Games that the launcher installed are still in your home folder."
+}
+
+system_remove() {
+    if [ -x /usr/local/bin/easyanticheat_eos ]; then
+        PATH=$LIB/bin:$PATH LD_LIBRARY_PATH=$LIB/lib /usr/local/bin/easyanticheat_eos uninstall standalone --uid="$1" ||
+            say "Epic's service did not uninstall cleanly"
+    fi
+    "$LIB/service" stop || true
+    "$LIB/service" disable
+    rm -rf /var/lib/glue-epic
+    if boot_ready; then glue-eac remove; fi
+}
+
+case ${1:-} in
+"") if [ -x "$APP" ] && { [ -e "$LATER" ] || { boot_ready && service_ready "$(id -u)"; }; }; then
+        launch
+    else
+        in_terminal setup
+    fi ;;
+com.epicgames.launcher:*) launch "$1" ;;    # the browser hands the sign-in back
+setup) [ "$(id -u)" -ne 0 ] || die "run it as your own user, it asks for the password itself"
+    setup ;;
+fortnite)
+    if boot_ready && service_ready "$(id -u)"; then
+        exec pkexec /usr/bin/glue-eac boot
+    else
+        in_terminal setup
+    fi ;;
+status) status ;;
+remove) remove ;;
+system-setup|system-remove)
+    [ "$(id -u)" -eq 0 ] && [[ "${2:-}" =~ ^[0-9]+$ ]] || die "internal command"
+    if [ "$1" = system-setup ]; then system_setup "$2"; else system_remove "$2"; fi ;;
+*) sed -n 's/^#   //p' "$0"; exit 2 ;;
+esac

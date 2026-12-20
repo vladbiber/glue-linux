@@ -13,7 +13,7 @@ var entries = [
     "ease": 4,
     "ram": "about 230 MB",
     "disk": "about 500 MB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-glueqs-bar.png",
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-glueqs-launcher.png",
@@ -39,7 +39,7 @@ var entries = [
     "ease": 4,
     "ram": "about 150 MB",
     "disk": "about 550 MB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-noctalia-bar.png",
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-noctalia-launcher.png",
@@ -61,7 +61,7 @@ var entries = [
     "ease": 3,
     "ram": "about 350 MB",
     "disk": "about 900 MB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-caelestia-bar.png",
       "file:///usr/share/glue-installer/catalog/screenshots/gluewc-caelestia-overview.png",
@@ -82,7 +82,7 @@ var entries = [
     "ease": 4,
     "ram": "about 230 MB",
     "disk": "about 500 MB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/macshell-desktop.png",
       "file:///usr/share/glue-installer/catalog/screenshots/macshell-spotlight.png",
@@ -101,7 +101,7 @@ var entries = [
     "ease": 4,
     "ram": "about 300 MB",
     "disk": "about 800 MB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/gluemac-desktop.png",
       "file:///usr/share/glue-installer/catalog/screenshots/gluemac-applications.png",
@@ -120,7 +120,7 @@ var entries = [
     "ease": 3,
     "ram": "about 700 MB",
     "disk": "about 2.2 GB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/hyprland-ii-desktop.png",
       "file:///usr/share/glue-installer/catalog/screenshots/hyprland-ii-search.png",
@@ -141,9 +141,25 @@ var entries = [
     "ease": 3,
     "ram": "about 60 MB",
     "disk": "about 480 MB",
-    "wayland": false,
+    "display": "X11",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/nvwm.png"
+    ],
+    "checked": false
+  },
+  {
+    "id": "gluewin",
+    "name": "WinGlue (gluewin)",
+    "kind": "Floating",
+    "description": "Looks and works like Windows 11: a centered taskbar, Start menu, Snap layouts, quick settings, notifications and its own Settings app, in one tiny X11 window manager. The easiest choice if you come from Windows.",
+    "lightness": 5,
+    "weight": "Very light",
+    "ease": 5,
+    "ram": "about 200 MB",
+    "disk": "about 500 MB",
+    "display": "X11",
+    "images": [
+      "file:///usr/share/glue-installer/catalog/screenshots/gluewin.png"
     ],
     "checked": false
   },
@@ -157,7 +173,7 @@ var entries = [
     "ease": 5,
     "ram": "about 670 MB",
     "disk": "about 1.7 GB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/kde-plasma.png"
     ],
@@ -173,7 +189,7 @@ var entries = [
     "ease": 5,
     "ram": "about 260 MB",
     "disk": "about 110 MB",
-    "wayland": false,
+    "display": "X11",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/xfce.png"
     ],
@@ -189,7 +205,7 @@ var entries = [
     "ease": 5,
     "ram": "about 360 MB",
     "disk": "about 1.1 GB",
-    "wayland": true,
+    "display": "Wayland",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/gnome.png"
     ],
@@ -205,10 +221,24 @@ var entries = [
     "ease": 5,
     "ram": "about 580 MB",
     "disk": "about 700 MB",
-    "wayland": false,
+    "display": "X11",
     "images": [
       "file:///usr/share/glue-installer/catalog/screenshots/cinnamon.png"
     ],
+    "checked": false
+  },
+  {
+    "id": "miniserver",
+    "name": "Miniserver",
+    "kind": "Console",
+    "description": "Not a desktop: a login choice that turns the computer into a small server while you use it. A plain console with SSH on, the lid can be closed, the screen turns off by itself, and after 15 idle minutes the machine sleeps until a network wake-up. Pick it next to a desktop and switch at the login screen.",
+    "lightness": 5,
+    "weight": "Very light",
+    "ease": 2,
+    "ram": "about 20 MB",
+    "disk": "about 10 MB",
+    "display": "",
+    "images": [],
     "checked": false
   }
 ];

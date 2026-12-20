@@ -154,7 +154,7 @@ class StepTest(unittest.TestCase):
     def test_tui_install_runs_it_too(self):
         plan = resolve_plan(_CATALOG, _sel("hardened", False))
         disk = DiskPlan("/dev/sda", "uefi", (
-            PartitionSpec(1, "/dev/sda1", "ef00", "+512M", "vfat", "/boot"),
+            PartitionSpec(1, "/dev/sda1", "ef00", "+1G", "vfat", "/boot"),
             PartitionSpec(2, "/dev/sda2", "8300", "0", "ext4", "/")))
         steps = compile_steps(plan, init_id="dinit", disk_plan=disk)
         self.assertEqual(steps[-2], security_steps("hardened", "/mnt")[0])

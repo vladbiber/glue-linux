@@ -67,13 +67,13 @@ sign_pkgs() {
 # glue-keyring first: everything after it is signed with that key.
 # ctify, spotc (with librespot) and creader are optional apps of the repo,
 # not installed on the ISO.
-for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-security st-glue nvwm proton-ge-custom-bin \
-           scx-scheds ananicy-cpp lib32-glew lib32-mangohud cage scenefx gluewc glueqs noctalia-shell gluemac \
+for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-security glue-server glue-epic st-glue nvwm proton-ge-custom-bin \
+           scx-scheds ananicy-cpp lib32-glew lib32-mangohud cage scenefx gluewc glueqs noctalia-shell gluemac gluewin \
            inter-font ttf-roboto-flex macshell \
            ttf-material-symbols-variable ttf-rubik-vf ttf-google-sans-flex ttf-readex-pro otf-space-grotesk \
            swappy libcava qt6-m3shapes python-materialyoucolor matugen caelestia-cli caelestia-shell \
            wlogout ii-vynx glue-hyprland xdg-desktop-portal-wlr \
-           glue-apps glue-welcome glue-installer glue-calamares-config python-pyroute2 glue-handheld \
+           pahole calamares glue-apps glue-welcome glue-installer glue-calamares-config python-pyroute2 glue-handheld \
            librespot spotc ctify creader; do
     # GLUE_PKGS="a b" rebuilds only those; the rest come from the persisted repo
     if [ -n "${GLUE_PKGS:-}" ] && ls "$REPO/$pkg"-[0-9r]*.pkg.tar.* >/dev/null 2>&1; then
@@ -86,6 +86,8 @@ for pkg in glue-keyring glue-zsh glue-branding glue-settings glue-boot glue-secu
     ( cd "$ROOT/packages/$pkg" && \
       sudo -u builder --preserve-env=GLUEWC_SRC,GLUEMAC_SRC,MACSHELL_SRC makepkg -f --syncdeps --noconfirm --skippgpcheck )
     cp "$ROOT/packages/$pkg"/*.pkg.tar.zst "$REPO"/ 2>/dev/null || true
+    # GitHub release assets cannot hold the epoch's ':'; pacman downloads the db's file name
+    for f in "$REPO"/*:*.pkg.tar.zst; do [ -e "$f" ] && mv "$f" "$(printf %s "$f" | tr : .)"; done
     # the database is re-signed once at the end; until then it is unsigned
     rm -f "$REPO"/glue.db.tar.gz.sig "$REPO"/glue.files.tar.gz.sig /var/lib/pacman/sync/glue.db.sig
     repo-add -q "$REPO/glue.db.tar.gz" "$REPO"/*.pkg.tar.zst >/dev/null 2>&1 || true
@@ -112,6 +114,13 @@ sed -i "s|file:///usr/share/glue/repo|file://$REPO|" /etc/pacman.conf
 # config, not the target's - the installed system keeps the stock sandbox).
 grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 pacman -Sy --noconfirm || true
+# every kernel's headers must resolve with the repo order an install uses
+pacman -Sp linux-cachyos-headers linux-cachyos-deckify-headers linux-zen-headers linux-cachyos-eac-headers >/dev/null || {
+    echo "!! kernel headers do not resolve against [glue] + Artix + [cachyos]" >&2; exit 1; }
+# glue-welcome ships a copy of the catalog: a catalog change needs its pkgrel bumped
+bsdtar -xOf "$(ls "$REPO"/glue-welcome-*.pkg.tar.zst | sort -V | tail -1)" usr/share/glue/catalog.json |
+    cmp -s - "$ROOT/packages/glue-installer/catalog/catalog.json" || {
+    echo "!! glue-welcome has an old catalog.json: bump its pkgrel" >&2; exit 1; }
 
 # buildiso installs the live rootfs with ITS OWN pacman config
 # (/usr/share/artools/pacman.conf.d/iso-*-x86_64.conf), not /etc/pacman.conf -
@@ -196,6 +205,16 @@ buildiso -p glue -i runit || {
     echo "!! buildiso failed — check artools version / profile keys" >&2
     exit 1
 }
+# the installer must load: world's calamares 3.4.2-5 linked a kpmcore soname that was gone
+live=/var/lib/artools/buildiso/glue/artix
+[ -f "$live/rootfs/usr/bin/calamares" ] || { echo "!! no calamares in the live rootfs" >&2; exit 1; }
+for f in "$live"/rootfs/usr/bin/calamares "$live"/rootfs/usr/lib/libcalamares*.so.*.* "$live"/rootfs/usr/lib/calamares/modules/*/*.so; do
+    [ -f "$f" ] || continue
+    for so in $(objdump -p "$f" | awk '/NEEDED/{print $2}'); do
+        [ -e "$live/rootfs/usr/lib/$so" ] || [ -e "$live/livefs/usr/lib/$so" ] || {
+            echo "!! ${f#"$live"/} needs $so, which is not on the ISO" >&2; exit 1; }
+    done
+done
 # start with a clean out/ so old/renamed ISOs don't pile up and confuse which
 # file to flash, then copy this build's ISO out
 rm -f "$OUT"/*.iso 2>/dev/null || true

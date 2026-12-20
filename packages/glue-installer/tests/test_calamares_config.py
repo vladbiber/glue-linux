@@ -53,12 +53,12 @@ class TestSequence(unittest.TestCase):
         show = _phase(_SETTINGS, "show", 0)
         pages = [f"notesqml@{p}" for p in PAGE_IDS]
         self.assertEqual(show, ["welcome", "notesqml@gluenetwork", "locale", "keyboard",
-                                "partition", "users", "notesqml@gluedesktop"]
-                         + pages + ["summary"])
+                                "partition", "users", "notesqml@gluepurpose", "notesqml@gluedesktop"]
+                         + pages[1:] + ["summary"])
         self.assertEqual((NETWORK_STEP, DESKTOP_STEP),
                          ("notesqml@gluenetwork", "notesqml@gluedesktop"))
-        self.assertEqual(PAGE_IDS, ("gluekernel", "glueinit", "gluegaming", "glueoffice",
-                                    "gluesecureboot",
+        self.assertEqual(PAGE_IDS, ("gluepurpose", "gluekernel", "glueinit", "gluegaming",
+                                    "glueepic", "glueoffice", "gluesecureboot",
                                     "gluesecurity"))
         self.assertEqual([i["id"] for i in _SETTINGS["instances"]],
                          ["gluenetwork", "gluedesktop"] + list(PAGE_IDS))
@@ -191,7 +191,7 @@ class TestDesktopPage(unittest.TestCase):
 
     def test_entries_match_catalog_sessions_in_order(self):
         self.assertEqual([e["id"] for e in self.entries], [s.id for s in _CATALOG.sessions])
-        self.assertEqual(len(self.entries), 11)
+        self.assertEqual(len(self.entries), 13)
         names = {s.id: s.name for s in _CATALOG.sessions}
         for e in self.entries:
             self.assertEqual(e["name"], names[e["id"]])
@@ -208,7 +208,8 @@ class TestDesktopPage(unittest.TestCase):
     def test_every_image_exists(self):
         prefix = f"file://{SCREENSHOT_ROOT}/"
         for e in self.entries:
-            self.assertTrue(e["images"], e["id"])
+            # a console has no picture: the card draws a prompt instead
+            self.assertEqual(bool(e["images"]), e["kind"] != "Console", e["id"])
             for url in e["images"]:
                 self.assertTrue(url.startswith(prefix), url)
                 shot = _PKG_ROOT / "catalog" / url[len(prefix):]

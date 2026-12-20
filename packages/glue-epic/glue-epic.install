@@ -1,0 +1,11 @@
+post_install() {
+    echo '==> Open "Epic Games" from the menu, or run glue-epic, to set it up.'
+}
+
+pre_remove() {
+    /usr/lib/glue-epic/service stop >/dev/null 2>&1
+    /usr/lib/glue-epic/service disable
+    [ -x /usr/local/bin/easyanticheat_eos ] &&
+        echo "==> Epic's anti-cheat service is still in /usr/local/bin/easyanticheat_eos"
+    return 0
+}

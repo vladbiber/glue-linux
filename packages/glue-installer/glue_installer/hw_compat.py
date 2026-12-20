@@ -4,13 +4,13 @@ audio firmware, firmware updates and CPU microcode.
 
 Package names verified 2026-10-04 against the real repo DBs (system, world,
 galaxy, lib32, cachyos):
-  world   nvidia-open-dkms/nvidia-utils, nvidia-580xx-dkms and
+  world   nvidia-open-dkms/nvidia-utils/opencl-nvidia, nvidia-580xx-dkms and
           nvidia-580xx-utils 580.broadcom-wl-dkms, sof-firmware,
           alsa-ucm-conf, intel-ucode, fwupd, egl-wayland
   lib32   lib32-nvidia-utils, lib32-nvidia-580xx-utils
-  galaxy  libva-nvidia-driver
+  galaxy  libva-nvidia-driver, opencl-nvidia-580xx
   system  amd-ucode
-  cachyos nvidia-470xx-dkms, nvidia-470xx-utils, lib32-nvidia-470xx-utils
+  cachyos opencl-nvidia-470xx, nvidia-470xx-dkms, nvidia-470xx-utils, lib32-nvidia-470xx-utils
 No substitution was needed. None of them depends on systemd.
 
 NVIDIA ranges come from the 580.95.05 README, Appendix A (current GPUs start
@@ -81,7 +81,11 @@ _RANK = {"legacy": 0, "kepler": 1, "maxwell_pascal": 2, "volta": 2,
 
 _OPEN = ["nvidia-open-dkms", "nvidia-utils", "libva-nvidia-driver", "egl-wayland"]
 _DEFAULT_NVIDIA = {"nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils",
-                   "libva-nvidia-driver"}
+                   "libva-nvidia-driver", "opencl-nvidia"}
+# OpenCL of the same driver branch (AI and render server); legacy has none
+_OPENCL = {"kepler": "opencl-nvidia-470xx", "maxwell_pascal": "opencl-nvidia-580xx",
+           "volta": "opencl-nvidia-580xx", "turing_plus": "opencl-nvidia",
+           "unknown": "opencl-nvidia"}
 
 _KEPLER_WARNING = (
     "NVIDIA Kepler GPU: the 470xx driver does not support Wayland "
@@ -89,6 +93,10 @@ _KEPLER_WARNING = (
 _LEGACY_WARNING = (
     "NVIDIA GPU too old for any packaged proprietary driver: "
     "using the open nouveau/mesa drivers")
+_COMPUTE_WARNING = (
+    "This NVIDIA card is too old for Ollama (GTX 900 or newer needed): "
+    "AI models will run on the processor")
+
 
 # Broadcom PCI ids that need the proprietary `wl` driver (BCM4311/4312/4321/
 # 4322/43224/43225/4331/4360 family). Ids served by in-tree b43/brcmsmac
@@ -151,13 +159,17 @@ def needs_broadcom_wl(wifi_devices: Iterable[Tuple[int, int]]) -> bool:
                for v, d in wifi_devices)
 
 
-def compat_packages(hw: HardwareProfile, graphical: bool,
-                    gaming: bool) -> Tuple[Set[str], List[str]]:
+def compat_packages(hw: HardwareProfile, graphical: bool, gaming: bool,
+                    compute: bool = False) -> Tuple[Set[str], List[str]]:
     """Packages to add for this hardware, plus warnings."""
     pkgs: Set[str] = set()
     warnings: List[str] = []
-    if hw.nvidia_devices and (graphical or gaming):
-        pkgs, warnings = nvidia_driver_packages(_oldest(hw.nvidia_devices), gaming)
+    if hw.nvidia_devices and (graphical or gaming or compute):
+        generation = _oldest(hw.nvidia_devices)
+        pkgs, warnings = nvidia_driver_packages(generation, gaming)
+        if compute:
+            pkgs |= {_OPENCL[generation]} if generation in _OPENCL else set()
+            warnings = [_COMPUTE_WARNING] if generation in ("legacy", "kepler") else []
     if graphical:
         pkgs |= {"sof-firmware", "alsa-ucm-conf", "fwupd"}
     if hw.cpu_vendor == "intel":
@@ -175,9 +187,9 @@ def proprietary_nvidia(hw: HardwareProfile) -> bool:
 
 
 def apply_hw(packages: Set[str], hw: HardwareProfile, graphical: bool,
-             gaming: bool) -> List[str]:
+             gaming: bool, compute: bool = False) -> List[str]:
     """Adjust the plan's package set in place; return the new warnings."""
-    add, warnings = compat_packages(hw, graphical, gaming)
+    add, warnings = compat_packages(hw, graphical, gaming, compute)
     if hw.nvidia_devices and _oldest(hw.nvidia_devices) not in ("turing_plus", "unknown"):
         packages -= _DEFAULT_NVIDIA
         if not proprietary_nvidia(hw):

@@ -50,6 +50,15 @@ _SESSION_GPU_PACKAGES = {
     "intel": ["vulkan-intel", "intel-media-driver"],
 }
 
+# AI and render server: the compute, encode and OpenCL side of each driver.
+# NVIDIA: CUDA and NVENC are in nvidia-utils. AMD: Ollama brings its own ROCm.
+_COMPUTE_GPU_PACKAGES = {
+    "nvidia": ["nvidia-open-dkms", "nvidia-utils", "opencl-nvidia"],
+    "amd": ["vulkan-radeon", "rocm-opencl-runtime"],
+    "intel": ["vulkan-intel", "intel-media-driver", "intel-compute-runtime",
+              "vpl-gpu-rt"],
+}
+
 # Nothing detected (VM, exotic GPU): install both Mesa Vulkan drivers - they
 # are small, coexist fine, and cover the machines nvidia userspace would break.
 _FALLBACK_PACKAGES = [
@@ -95,4 +104,12 @@ def session_gpu_packages(vendors: FrozenSet[str]) -> List[str]:
     packages: set = {"mesa"}
     for vendor in vendors:
         packages.update(_SESSION_GPU_PACKAGES.get(vendor, []))
+    return sorted(packages)
+
+
+def compute_gpu_packages(vendors: FrozenSet[str]) -> List[str]:
+    """Pure map: detected vendors -> sorted packages of the AI/render server."""
+    packages: set = {"mesa"}
+    for vendor in vendors:
+        packages.update(_COMPUTE_GPU_PACKAGES.get(vendor, []))
     return sorted(packages)

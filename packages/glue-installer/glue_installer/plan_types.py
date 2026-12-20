@@ -33,6 +33,8 @@ class Selection:
     secure_boot: bool = False
     # Security page: basic|hardened|super, applied by `glue-security level`
     security_level: str = "basic"
+    # Catalog server id, "" = a desktop (or bare minimal) install
+    server: str = ""
 
 
 @dataclass

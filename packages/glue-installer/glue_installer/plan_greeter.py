@@ -161,6 +161,15 @@ for entry in /usr/share/glue/sessions/*.desktop; do
     ln -s "$entry" "$session_data/$kind/${{entry##*/}}"
 done
 
+# first boot: preselect the installer's default desktop (ReGreet picks one at random)
+state=/var/lib/regreet/state.toml
+if [ ! -e "$state" ] && [ -w "${{state%/*}}" ] && [ -r /etc/glue/default-session ]; then
+    user=$(awk -F: '$3 >= 1000 && $3 < 60000 {{print $1; exit}}' /etc/passwd)
+    name=$(sed -n 's/^Name=//p' "/usr/share/glue/sessions/$(cat /etc/glue/default-session).desktop")
+    [ -n "$user" ] && [ -n "$name" ] &&
+        printf 'last_user = "%s"\\n\\n[user_to_last_sess]\\n%s = "%s"\\n' "$user" "$user" "$name" >"$state"
+fi
+
 export XDG_DATA_DIRS="$session_data"
 if [ -n "$handheld" ]; then
     # plus the handheld desktops, which glue-handheld ships itself
@@ -476,8 +485,13 @@ def _greeter_files(
                 for session_id, shell_id in sorted(shell_choice.items()))),
             mode=0o644,
         ),
+        PlannedFile(path="/etc/glue/default-session",
+                    content=f"{sessions[0].id}\n", mode=0o644),
     ]
     for session in sessions:
+        # glue-settings ships the whole login entry of the console session
+        if session.kind == "console":
+            continue
         shell = shell_map.get(shell_choice.get(session.id))
         files.append(PlannedFile(
             path=f"{_WRAPPER_DIR}/glue-session-{session.id}",

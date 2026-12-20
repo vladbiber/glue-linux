@@ -283,7 +283,7 @@ def plan_existing_partition(
 def plan_disk(device: BlockDevice, firmware: str) -> DiskPlan:
     """Plan a full-disk GPT layout for the given firmware type.
 
-    uefi: p1 = 512MiB EFI System (vfat -> /boot, holds the kernels), p2 = rest ext4 -> /.
+    uefi: p1 = 1GiB EFI System (vfat -> /boot, holds the kernels), p2 = rest ext4 -> /.
     bios: p1 = 1MiB BIOS-boot (ef02, no fs), p2 = rest ext4 -> /.
     Raises DiskError on unknown firmware, disks < 8 GiB, or disks with
     mounted partitions (refuses to wipe the running system / live USB).
@@ -305,7 +305,7 @@ def plan_disk(device: BlockDevice, firmware: str) -> DiskPlan:
     if firmware == "uefi":
         first = PartitionSpec(
             number=1, path=partition_path(device.path, 1),
-            type_code=_TYPE_ESP, size="+512M",
+            type_code=_TYPE_ESP, size="+1G",
             filesystem="vfat", mountpoint="/boot",
         )
     else:

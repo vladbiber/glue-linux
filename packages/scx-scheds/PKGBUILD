@@ -1,11 +1,11 @@
 # Maintainer: Glue Linux
-# Vendored from Arch extra scx-scheds 1.1.3-2 (cargo workspace build), plus
-# the `scx` service for dinit/runit/openrc. Nothing D-Bus-based is shipped:
-# see the rm in package().
+# Vendored from Arch extra scx-scheds 1.1.5-1 (cargo workspace build), plus
+# the `scx` service for dinit/runit/openrc. scxcli and scxtui drive a systemd
+# unit, so they are left out.
 pkgname=scx-scheds
 _gitname=scx
-pkgver=1.1.3
-pkgrel=3
+pkgver=1.1.5
+pkgrel=1
 pkgdesc='sched_ext userspace CPU schedulers (scx_lavd, scx_bpfland, ...) with Artix init services'
 url='https://github.com/sched-ext/scx'
 arch=('x86_64')
@@ -19,7 +19,7 @@ source=("git+https://github.com/sched-ext/scx#tag=v${pkgver}"
         'scx.dinit'
         'scx.runit-run'
         'scx.openrc')
-sha256sums=('282b4a9365fc2635ba554ee46f6decbe78f1d06340a8dee3f1573931e8a3973a'
+sha256sums=('dfcf40ab62bb9a5513dafad218a4d0710e135b2933af5672c7ca46f09a4ddf4f'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -27,9 +27,6 @@ sha256sums=('282b4a9365fc2635ba554ee46f6decbe78f1d06340a8dee3f1573931e8a3973a'
 
 prepare() {
   cd $_gitname
-
-  # Fix migration-disabled task stalls in LAVD (upstream PR #3748).
-  git cherry-pick --no-commit 6d31ddd8973333e95ae7e3584e84029533064d69
 
   cargo fetch --locked --target "$(rustc --print host-tuple)"
 }
@@ -40,12 +37,18 @@ build() {
      --release \
      --frozen \
      --workspace \
-     --exclude scx_rlfifo \
      --exclude scx_mitosis \
+     --exclude scx_rburst \
+     --exclude scx_reevdf \
+     --exclude scx_rlocal \
+     --exclude scx_rvtime \
      --exclude scx_characterize \
+     --exclude scxcli \
+     --exclude scxtui \
      --exclude xtask \
      --exclude vmlinux_docify \
-     --exclude scx_arena_selftests
+     --exclude scx_arena_selftests \
+     --exclude scx_arena_libarena_selftests
 }
 
 package() {
@@ -55,10 +58,6 @@ package() {
   find target/release \
     -maxdepth 1 -type f -executable ! -name '*.so' \
     -exec install -Dm755 -t "$pkgdir/usr/bin/" {} +
-
-  # Exclusion: the scx_loader daemon (D-Bus activated, systemd-oriented) has
-  # no place on Artix inits - the plain `scx` service below replaces it.
-  rm -f "$pkgdir/usr/bin/scx_loader"
 
   # Shared config + the `scx` service for all three Artix inits
   install -Dm644 "$srcdir/scx.confd"     "$pkgdir/etc/default/scx"

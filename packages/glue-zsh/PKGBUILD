@@ -1,16 +1,16 @@
 # Maintainer: Glue Linux
 pkgname=glue-zsh
-pkgver=20260929
-pkgrel=2
+pkgver=20261220
+pkgrel=1
 pkgdesc="Glue Linux terminal defaults with Zsh and Oh My Zsh"
 arch=('any')
 url="https://github.com/ohmyzsh/ohmyzsh"
 license=('MIT')
 depends=('zsh' 'git')
-_commit=4d4cfc287e9d887b81242c0e431b5f49f9cec5c1
+_commit=00c141115932577ef6b619e18e9238bf3ffdb283
 source=("ohmyzsh-${_commit}.tar.gz::https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/${_commit}"
         'zshrc' 'skel.zshrc')
-sha256sums=('d3af1bf5f3c59e84f1f3051d3a994b557b8ffd3cbdf64b2811ac532c38f6b5ee'
+sha256sums=('6a81f128901457a26c0c263e1d913446fe474a8ba63b5d8e3b2c01e1a8df61ff'
             'SKIP' 'SKIP')
 
 package() {

@@ -53,7 +53,7 @@ _SUPPORTED_INITS = frozenset({"dinit", "runit", "openrc"})
 # /etc/runit/sv/openntpd).
 _INIT_SERVICE_NAMES = {
     "dinit": {"openntpd": "ntpd"},
-    "runit": {},
+    "runit": {"tailscaled": "tailscale"},
     "openrc": {"bluetoothd": "bluetooth", "openntpd": "ntpd"},
 }
 

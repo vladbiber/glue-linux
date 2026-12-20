@@ -3,7 +3,7 @@
 # [cachyos] noctalia-shell 5.2.1-1 ships only the source tree, so it cannot
 # start; this package of the same name wins because [glue] comes first.
 pkgname=noctalia-shell
-pkgver=5.2.1
+pkgver=5.8.0
 pkgrel=100
 pkgdesc="Noctalia desktop shell for Wayland compositors"
 arch=('x86_64')
@@ -17,7 +17,7 @@ makedepends=('meson' 'ninja' 'wayland-protocols' 'nlohmann-json' 'stb')
 provides=('noctalia')
 conflicts=('noctalia-qs')
 source=("noctalia-v$pkgver.tar.gz::$url/releases/download/v$pkgver/noctalia-v$pkgver.tar.gz")
-sha256sums=('fddff2d78677b8889709c8b2e707896fce1b79d24cb9a81d36f3be6aa66e58bb')
+sha256sums=('b679cdf0245aecaaa4e988a74481fd65a2f21bd4a5442cedd7ee7d19a171430a')
 
 build() {
     local src

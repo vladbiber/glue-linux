@@ -1,0 +1,4 @@
+#!/bin/sh
+# glue-ollama (runit): local AI models, downloaded at the first start
+exec >>/var/log/glue-ollama.log 2>&1
+exec /usr/bin/glue-server ai-serve

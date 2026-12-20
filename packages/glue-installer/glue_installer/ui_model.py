@@ -6,7 +6,8 @@ screen-by-screen wizard producing a plan.Selection. Screen sequence:
   welcome -> network -> mode -> kernel -> init -> sessions -> shell:<sid>... ->
   support -> gaming -> [scheduler] -> [diskmode, disk/partition, swap,
   [hibernate]] -> [form:*] -> summary
-Minimal mode skips sessions/shell/gaming; offline mode (allow_offline on the
+Minimal mode skips sessions/shell/gaming, a server mode (catalog servers, the
+mode is the server id) also skips support; offline mode (allow_offline on the
 network screen) skips mode/kernel/init/sessions/gaming/scheduler
 and clones the live system (stock kernel, runit, default session).
 """
@@ -70,7 +71,9 @@ class Wizard:
         self._shells_by_id = {s.id: s for s in catalog.shells}
 
         # User state
-        self._mode: str = "custom"  # 'custom' | 'minimal'; custom preselected
+        # 'custom' (preselected) | 'minimal' | 'offline' | a catalog server id
+        self._mode: str = "custom"
+        self._server_ids = {s.id for s in catalog.servers}
         self._kernel_id: Optional[str] = None
         self._init_id: Optional[str] = None
         self._session_ids: set = set()
@@ -131,13 +134,14 @@ class Wizard:
             keys += ["mode", "kernel", "init"]
         if self._mode == "custom":
             keys.append("sessions")
-        if self._mode != "minimal":
+        if self._mode in ("custom", "offline"):
             keys.extend(
                 f"shell:{sid}"
                 for sid in sorted(self._session_ids)
                 if self._sessions_by_id[sid].shell_choices
             )
-        keys.append("support")
+        if self._mode not in self._server_ids:
+            keys.append("support")
         if self._mode == "custom":
             keys.append("gaming")
             if self._gaming and self._catalog.gaming.schedulers:
@@ -206,6 +210,7 @@ class Wizard:
         self._kernel_id = self._default_kernel_id()
         self._init_id = CLONE_INIT
         self._gaming = False
+        self._support_ids.discard("epic")
         self._session_ids.clear()
         self._shell_choice.clear()
         if self._catalog.sessions:
@@ -277,12 +282,18 @@ class Wizard:
         self._check_item(screen, item_id)
         key = screen.key
         if key == "mode":
+            was_server = self._mode in self._server_ids
             self._mode = item_id
-            if item_id == "minimal":
+            if item_id != "custom":
                 # resolve_plan rejects sessions/shells/gaming on minimal
                 self._session_ids.clear()
                 self._shell_choice.clear()
                 self._gaming = False
+                self._support_ids.discard("epic")
+            if item_id in self._server_ids:
+                self._support_ids.clear()
+            elif was_server:
+                self._support_ids = {t.id for t in self._catalog.support if t.default}
         elif key == "kernel":
             self._kernel_id = item_id
         elif key == "init":
@@ -386,7 +397,8 @@ class Wizard:
 
     def _mode_screen(self) -> Screen:
         return Screen(key="mode", title="Installation mode", kind="radio",
-                      items=mode_items(self._mode, self._catalog.minimal))
+                      items=mode_items(self._mode, self._catalog.minimal,
+                                       self._catalog.servers))
 
     def _kernel_screen(self) -> Screen:
         return Screen(key="kernel", title="Kernel", kind="radio",
@@ -411,8 +423,11 @@ class Wizard:
 
     def _support_screen(self) -> Screen:
         return Screen(key="support", title="Support options", kind="multi",
-                      items=support_items(self._catalog.support,
-                                          self._support_ids))
+                      items=support_items(
+                          # Epic Games needs Gaming Mode: custom installs only
+                          [t for t in self._catalog.support
+                           if t.id != "epic" or self._mode == "custom"],
+                          self._support_ids))
 
     def _swap_screen(self) -> Screen:
         return Screen(key="swap", title="Swap", kind="radio",
@@ -452,7 +467,8 @@ class Wizard:
             shell_choice=dict(sorted(self._shell_choice.items())),
             support_ids=sorted(self._support_ids),
             gaming=self._gaming,
-            minimal=self._mode == "minimal",
+            minimal=self._mode not in ("custom", "offline"),
+            server=self._mode if self._mode in self._server_ids else "",
             scheduler=self._scheduler,
             swap_mode=self._swap_mode,
             hibernate=self._hibernate,

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Restart into Fortnite mode
+Comment=Restart once with the kernel Easy Anti-Cheat accepts
+Exec=glue-epic fortnite
+Icon=system-reboot
+Categories=Game;
+Keywords=epic;fortnite;anti-cheat;eac;
+StartupNotify=false

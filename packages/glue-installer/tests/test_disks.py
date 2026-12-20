@@ -223,7 +223,7 @@ class TestPlanDisk(unittest.TestCase):
         esp, root = plan.partitions
         self.assertEqual(
             (esp.number, esp.path, esp.type_code, esp.size, esp.filesystem, esp.mountpoint),
-            (1, "/dev/sda1", "ef00", "+512M", "vfat", "/boot"),
+            (1, "/dev/sda1", "ef00", "+1G", "vfat", "/boot"),
         )
         self.assertEqual(
             (root.number, root.path, root.type_code, root.size, root.filesystem, root.mountpoint),
