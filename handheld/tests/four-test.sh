@@ -36,7 +36,7 @@ ok "hold + R1 shows the switcher and cycles" 'echo "$S3" | grep -q "HEADLESS-1 1
 
 hh_pad home; hh_pad up; sleep 0.4;      hh_shot four-func >/dev/null
 for i in 1 2 3 4 5; do hh_pad right; done
-hh_pad a;                                hh_shot four-power >/dev/null; hh_pad a; sleep 0.3
+hh_pad a;                                hh_shot four-power >/dev/null; hh_pad down; hh_pad a; sleep 0.3
 ok "function area: Power > Sleep"       'grep -q "glue-handheld: power suspend" "$HH_W/qs.log"'
 L=$(layers); for i in 1 2 3 4; do hh_pad left; done; hh_pad a; sleep 0.5
 ok "function area: Wallpaper opens settings" '[ "$(layers)" -gt "$L" ]'
