@@ -12,9 +12,19 @@ tree() {
 screens() {
 	gluewc-msg status | while read -r name _; do gluewc-msg -o "$name" power "$1"; done
 }
-games=
+games= dark=
 [ $# -gt 0 ] && games=$(tree "$@")
+# coming back from sleep lights the panel: the clock jumps, turn it off again
+keepdark() {
+	last=$(date +%s)
+	while sleep 2; do
+		at=$(date +%s)
+		[ $((at - last)) -gt 4 ] && screens off
+		last=$at
+	done
+}
 wake() {
+	kill $dark 2>/dev/null
 	# shellcheck disable=SC2086
 	[ -n "$games" ] && kill -CONT $games 2>/dev/null
 	screens on
@@ -25,4 +35,6 @@ trap 'exit 0' HUP INT TERM
 [ -n "$games" ] && kill -STOP $games 2>/dev/null
 screens off
 glue-handheld-btpad off
+keepdark </dev/null >/dev/null 2>&1 &
+dark=$!
 cat >/dev/null

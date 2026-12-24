@@ -64,8 +64,17 @@ busy() {
 lid=
 for f in /proc/acpi/button/lid/*/state; do [ -r "$f" ] && lid=$f && break; done
 (
-    prev=open ticks=0 idle=0 last=$(net_bytes)
+    prev=open ticks=0 idle=0 last=$(net_bytes) seenat=$(date +%s)
     while sleep 3; do
+        # the clock jumped: back from sleep, which lit the screen while the console
+        # still counts it as blank
+        at=$(date +%s)
+        if [ -n "$wait" ] && [ -n "$tty" ] && [ $((at - seenat)) -gt 5 ]; then
+            setterm --blank poke
+            sleep 1 # forced at once it stays lit
+            setterm --blank force
+        fi
+        seenat=$at
         # lid closed: panel off right away instead of after the idle timeout
         if [ -n "$lid" ] && [ -n "$tty" ]; then
             case $(cat "$lid" 2>/dev/null) in *closed*) state=closed ;; *) state=open ;; esac
