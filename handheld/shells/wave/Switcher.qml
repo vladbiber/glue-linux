@@ -43,7 +43,7 @@ PanelWindow {
                 required property var modelData
                 required property int index
                 readonly property bool cur: modelData === Windows.active
-                readonly property var app: Apps.all.find(a => a.appId.toLowerCase() === (modelData.appId || "").toLowerCase()) ?? null
+                readonly property var app: Apps.forWindow(modelData.appId)
                 readonly property string art: app?.art?.header ? "file://" + app.art.header : ""
                 x: t.index * sw.step - sw.tile / 2
                 width: sw.tile

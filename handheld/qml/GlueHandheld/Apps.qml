@@ -47,7 +47,12 @@ Singleton {
         return (list || []).map(byId).filter(a => a);
     }
     function running(app) {
-        return app ? Windows.forApp(app.appId) : null;
+        return app ? Windows.forApp(app.appId) ?? Windows.forApp(app.entry?.startupClass || "\n") : null;
+    }
+    // the app a window belongs to: its id, or the window class its desktop file names (Spotify's Flatpak)
+    function forWindow(appId) {
+        const id = (appId || "").toLowerCase();
+        return id ? all.find(a => a.appId.toLowerCase() === id) ?? all.find(a => (a.entry?.startupClass || "").toLowerCase() === id) ?? null : null;
     }
 
     function launch(app) {

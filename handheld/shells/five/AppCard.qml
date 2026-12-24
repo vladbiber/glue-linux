@@ -9,7 +9,7 @@ Item {
     property bool focused
     property real s: 1
     readonly property string appId: (toplevel?.appId ?? "").toLowerCase()
-    readonly property var app: Apps.all.find(a => (a.appId || "").toLowerCase() === appId) ?? null
+    readonly property var app: Apps.forWindow(appId)
     readonly property var art: app?.art ?? {}
     readonly property string cover: art.portrait ? "file://" + art.portrait : art.header ? "file://" + art.header : ""
 

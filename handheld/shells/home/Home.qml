@@ -185,7 +185,7 @@ PanelWindow {
         ]);
     }
     function dockTitle(w) {
-        const a = Apps.all.find(x => x.appId.toLowerCase() === (w.appId || "").toLowerCase());
+        const a = Apps.forWindow(w.appId);
         return a ? a.name : w.title || w.appId || "App";
     }
 

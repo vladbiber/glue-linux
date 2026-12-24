@@ -45,7 +45,7 @@ PanelWindow {
             id: card
             required property var modelData
             required property int index
-            readonly property var app: Apps.all.find(a => (a.appId || "").toLowerCase() === (modelData.appId || "").toLowerCase()) ?? null
+            readonly property var app: Apps.forWindow(modelData.appId)
             readonly property bool focused: ListView.isCurrentItem
             width: 110 * root.k
             height: strip.height

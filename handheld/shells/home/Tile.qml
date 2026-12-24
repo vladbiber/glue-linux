@@ -14,7 +14,7 @@ Item {
     property bool pinned: false
     property bool label: true
 
-    readonly property var a: window ? (Apps.all.find(x => x.appId.toLowerCase() === (window.appId || "").toLowerCase())
+    readonly property var a: window ? (Apps.forWindow(window.appId)
         ?? { kind: "app", name: window.title || window.appId || "App", icon: Quickshell.iconPath(window.appId || "", true) || "", art: ({}) }) : app
     readonly property string kind: a?.kind ?? "app"
     readonly property string cover: kind === "steam" && a.art.portrait ? "file://" + a.art.portrait : ""

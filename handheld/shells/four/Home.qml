@@ -34,7 +34,7 @@ PanelWindow {
     }
     // open apps first, most recent first, then the ten last used; windows without a launcher entry still get a tile
     readonly property var openItems: Windows.recent.concat(Windows.list.filter(t => Windows.recent.indexOf(t) < 0)).map((t, i) =>
-        Apps.all.find(a => (a.appId || "").toLowerCase() === (t.appId || "").toLowerCase())
+        Apps.forWindow(t.appId)
         ?? { id: "win:" + i + ":" + t.appId, kind: "window", name: t.title || t.appId, appId: t.appId, toplevel: t, art: ({}),
              icon: Quickshell.iconPath(t.appId || "", true) })
     readonly property var items: dedupe(openItems.concat(Apps.top, base)).concat([libraryItem])

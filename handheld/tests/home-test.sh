@@ -39,6 +39,9 @@ hh_pad right; hh_pad down; sleep 0.3; hh_shot home-library >/dev/null
 hh_pad a; sleep 1.5
 ok "Library: d-pad to Apps > A opens Files" 'hh_status | grep -q "HEADLESS-1 1 1 1,1,0" && cfg | grep -q "\"recents\":\[\"app:files\",\"steam:2001\"\]"'
 
+hh_pad home; sleep 0.5; hh_pad down; sleep 0.3; hh_pad a; sleep 1.5; hh_status
+ok "Files again: its window, no second one" 'hh_status | grep -q "HEADLESS-1 1 1 1,1,0"'
+
 # Recent row above the bottom bar, newest first: Files, Hollow Pines, then Steam's last played
 hh_pad home; sleep 0.5; hh_pad down; sleep 0.3; hh_shot home-recent >/dev/null
 hh_pad right; hh_pad a; sleep 0.8

@@ -47,7 +47,7 @@ PanelWindow {
         .concat(Apps.games.filter(g => Apps.top.indexOf(g) < 0).map(appEntry)))
     readonly property var appsList: fill(Apps.desktop.slice().sort((a, b) => a.name.localeCompare(b.name)).map(appEntry))
     readonly property var runningList: fill(Windows.list.map(t => {
-        const a = Apps.all.find(a => a.appId.toLowerCase() === (t.appId || "").toLowerCase());
+        const a = Apps.forWindow(t.appId);
         const e = a ? appEntry(a) : { glyph: "windows" };
         return { title: t.title || (a ? a.name : t.appId), sub: a ? a.name : t.appId, icon: e.icon, wide: e.wide, glyph: e.glyph, app: a, win: t };
     }))
