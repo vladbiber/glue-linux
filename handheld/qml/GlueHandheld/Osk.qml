@@ -18,9 +18,11 @@ PanelWindow {
         ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "-"],
         ["a", "s", "d", "f", "g", "h", "j", "k", "l", "'", "enter"],
         ["shift", "z", "x", "c", "v", "b", "n", "m", ",", ".", "/"],
-        ["@", "left", "space", "right", "hide"]
+        ["@", "left", "space", "right", "all", "copy", "paste", "hide"]
     ]
-    readonly property var labels: ({ back: "⌫", enter: "Enter", shift: "Shift", space: "Space", left: "←", right: "→", hide: "Hide" })
+    readonly property var labels: ({ back: "⌫", enter: "Enter", shift: "Shift", space: "Space", left: "←", right: "→", hide: "Hide", all: "All", copy: "Copy", paste: "Paste" })
+    // Ctrl + this; terminals want Shift too
+    readonly property var combos: ({ all: "a", copy: "c", paste: "v" })
 
     visible: Session.keyboard
     anchors { left: true; right: true; bottom: true }
@@ -36,6 +38,9 @@ PanelWindow {
             shift = !shift;
         } else if (k === "hide") {
             Session.keyboard = false;
+        } else if (combos[k]) {
+            const term = /alacritty|kitty|foot|konsole|terminal|ghostty|wezterm/i.test(Windows.active?.appId ?? "");
+            Quickshell.execDetached(["wtype", "-M", "ctrl", ...(term ? ["-M", "shift"] : []), combos[k]]);
         } else if (k === "back" || k === "enter" || k === "left" || k === "right") {
             Quickshell.execDetached(["wtype", "-k", ({ back: "BackSpace", enter: "Return", left: "Left", right: "Right" })[k]]);
         } else {
@@ -90,7 +95,7 @@ PanelWindow {
                             required property string modelData
                             required property int index
                             readonly property bool focused: root.row === line.index && root.col === index
-                            readonly property int span: ({ space: 5, hide: 3 })[modelData] ?? 1
+                            readonly property int span: ({ space: 4 })[modelData] ?? 1
                             width: line.unit * span + line.spacing * (span - 1)
                             height: line.height
                             radius: Theme.radius

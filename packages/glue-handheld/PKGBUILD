@@ -3,7 +3,7 @@
 # by scripts/make-iso.sh - makepkg won't resolve ../../ relative source paths.
 pkgname=glue-handheld
 pkgver=1
-pkgrel=6
+pkgrel=7
 pkgdesc="Glue Linux handheld edition: controller daemon, console-style home screens, login screen and sessions"
 arch=('x86_64')
 url="https://github.com/vladbiber/glue-linux"
