@@ -54,6 +54,9 @@ only while `Session.front` is yours: gluewc gives it to the oldest layer that wa
 `appMouse`: an app in front that is not a game (Steam, Game category, gamescope,
 RetroArch, Sober, cs2) gets mouse mode, unless Settings turns it off. Home stays
 Home in mouse mode; only `glue-pad -m` (a desktop) sends Super.
+`padMode` 2: VacuumTube gets arrows, Enter and Escape. In both the pad is hidden
+from a game left open behind. gluewc's `textfield` event (a click or tap in a text
+field) opens the on-screen keyboard while a pad is connected.
 
 The console desktops (Glue Home, Four, Five, Wave) run `glue-pad -e`: it asks
 the root service `glue-padd` for the controllers, which udev then hides from

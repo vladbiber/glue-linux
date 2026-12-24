@@ -43,6 +43,7 @@ k 314 1; k 315 1; k 315 0; k 314 0;     mark cmd 0.3
 echo "record 1" >&3; sleep 0.1; k 316 1; k 308 1; a 17 -1; a 17 0; k 308 0; k 316 0; sleep 0.1; echo "record 0" >&3; mark record 0.15
 k 314 1; k 317 1; k 317 0; k 314 0; sleep 0.1; echo "mouse 0" >&3; mark mousebind 0.15
 echo "mouse 1" >&3; sleep 0.1; k 304 1; k 304 0; sleep 0.1; k 316 1; k 316 0; sleep 0.5; echo "mouse 0" >&3; mark mouse 0.15
+echo "mouse 2" >&3; sleep 0.1; k 304 1; k 304 0; k 305 1; k 305 0; a 17 1; a 17 0; sleep 0.1; echo "mouse 0" >&3; mark tv 0.15
 echo "home+a = @x" > "$W/binds.conf";   mark reload 0.3
 v 054c; k 307 1; k 307 0; k 308 1; k 308 0; mark sony
 K 125 1; sleep 0.05; K 125 0; sleep 0.4; mark super
@@ -70,7 +71,8 @@ ok "command bind runs"        '[ -e "$W/ran" ]'
 ok "record: raw presses, no binds" '[ "$(between cmd record | tr "\n" ,)" = "record 1,press home,press y,press up,release up,release y,release home,record 0," ]'
 ok "mouse bind toggles, tells the shell" '[ "$(between record mousebind | head -3 | tr "\n" ,)" = "press select,mouse 1,action mouse," ]'
 ok "mouse mode clicks"        '[ "$(between mousebind mouse | tr "\n" ,)" = "mouse 1,u 272 1,u 272 0,home tap,mouse 0," ]'
-ok "binds reload on save"     '[ "$(between mouse reload)" = "binds 1" ]'
+ok "remote: enter, escape, arrows" '[ "$(between mouse tv | tr "\n" ,)" = "mouse 2,u 28 1,u 28 0,u 1 1,u 1 0,u 108 1,u 108 0,mouse 0," ]'
+ok "binds reload on save"     '[ "$(between tv reload)" = "binds 1" ]'
 ok "Sony: triangle is y, square x" '[ "$(between reload sony | tr "\n" ,)" = "pad add 054c test,press y,release y,press x,release x," ]'
 ok "Super tap is home tap"    '[ "$(between sony super)" = "home tap" ]'
 ok "Super held + PgDn/PgUp"   '[ "$(between super superhold | tr "\n" ,)" = "home hold,home next,home prev,home release," ]'

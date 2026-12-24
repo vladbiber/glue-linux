@@ -35,9 +35,9 @@ ok "second A suspends and closes"       'grep -q "glue-handheld: power suspend" 
 press qam; down 4; press a;              sleep 0.3
 ok "keyboard toggle shows the OSK"      'state | grep -q "^front keyboard"'
 hh_pad home;                             press qam; down 5; press a; sleep 0.3
-ok "mouse toggle turns mouse mode on"   'state | grep -q "mouse true$"'
+ok "mouse toggle turns mouse mode on"   'state | grep -q "mouse true mode"'
 hh_pad combo home select;                sleep 0.3
-ok "Home+Select turns it off"           'state | grep -q "mouse false$"'
+ok "Home+Select turns it off"           'state | grep -q "mouse false mode"'
 
 settings;                                hh_shot settings-list >/dev/null
 ok "Settings opens settings"            'state | grep -q "^front settings settings wallpaper"'

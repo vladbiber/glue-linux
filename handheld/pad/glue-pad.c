@@ -5,7 +5,9 @@
  * stdout: ready | pad add VENDOR NAME | bluetooth (that pad came over the air) | pad remove VENDOR | press B | release B | nav DIR
  *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
  *         grab 0|1 | record 0|1
- * stdin:  grab 0|1 | mouse 0|1 | record 0|1
+ * stdin:  grab 0|1 | mouse 0|1|2 | record 0|1
+ * mouse:  1 drives a pointer, 2 is a TV remote (arrows, enter, escape); in both the pad
+ *         itself reaches nobody, so a game left open behind the app does not play along
  * keyboards and remotes: Super and the remote's Home key are the Home button, and
  *          while it is held the keys of kbbtn() are buttons (Super+PgDn = Home+R1); never grabbed
  * record:  every button, home and the d-pad included, prints press/release and
@@ -81,6 +83,10 @@ static float accx, accy, accs;
 static const int umap[NBTN] = { [A] = BTN_LEFT, [R2] = BTN_LEFT, [X] = BTN_RIGHT, [L2] = BTN_RIGHT,
 	[B] = KEY_ESC, [START] = KEY_ENTER, [SELECT] = KEY_TAB, [L1] = BTN_SIDE, [R1] = BTN_EXTRA,
 	[UP] = KEY_UP, [DOWN] = KEY_DOWN, [LEFT] = KEY_LEFT, [RIGHT] = KEY_RIGHT };
+/* remote: A enter, B back, X play/pause */
+static const int rmap[NBTN] = { [A] = KEY_ENTER, [START] = KEY_ENTER, [B] = KEY_ESC, [X] = KEY_SPACE,
+	[UP] = KEY_UP, [DOWN] = KEY_DOWN, [LEFT] = KEY_LEFT, [RIGHT] = KEY_RIGHT };
+#define KEYOF(b) (mouse == 2 ? rmap[b] : umap[b])
 
 static long
 now(void)
@@ -122,7 +128,7 @@ static int
 uopen(void)
 {
 	static const int keys[] = { BTN_LEFT, BTN_RIGHT, BTN_SIDE, BTN_EXTRA, KEY_ESC, KEY_ENTER,
-		KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFTMETA };
+		KEY_TAB, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFTMETA };
 	struct uinput_setup s;
 	unsigned i;
 	int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
@@ -146,6 +152,15 @@ uopen(void)
 	return fd;
 }
 
+static void applygrab(void);
+
+/* nobody else gets the pads: the Glue UI has them, or they are a pointer or a remote */
+static int
+quiet(void)
+{
+	return grab || (mouse && !desk);
+}
+
 static void
 setmouse(int on)
 {
@@ -154,11 +169,12 @@ setmouse(int on)
 		out("error mouse needs /dev/uinput");
 		return;
 	}
-	if (mouse && !on)
+	if (mouse && mouse != on)
 		for (b = 0; b < NBTN; b++)
-			if (umap[b] && held >> b & 1)
-				ukey(umap[b], 0);
+			if (KEYOF(b) && held >> b & 1)
+				ukey(KEYOF(b), 0);
 	mouse = on;
+	applygrab();
 	accx = accy = accs = 0;
 	out("mouse %d", on);
 }
@@ -214,7 +230,7 @@ runbind(int b)
 		if (!(m >> b & 1) || (held & m) != m)
 			continue;
 		if (!strcmp(c, "@mouse")) {
-			setmouse(!mouse);
+			setmouse(mouse != 1);
 			out("action mouse");
 		} else if (*c == '@')
 			out("action %s", c + 1);
@@ -255,8 +271,8 @@ press(int b)
 		return;
 	}
 	if (mouse) {
-		if (umap[b])
-			ukey(umap[b], 1);
+		if (KEYOF(b))
+			ukey(KEYOF(b), 1);
 		return;
 	}
 	if (b >= UP) {
@@ -291,8 +307,8 @@ release(int b)
 	}
 	if (b == rep)
 		rep = -1;
-	if (mouse && umap[b])
-		ukey(umap[b], 0);
+	if (mouse && KEYOF(b))
+		ukey(KEYOF(b), 0);
 	if (sent >> b & 1) {
 		sent &= ~(1u << b);
 		out("release %s", names[b]);
@@ -342,12 +358,12 @@ axis(struct dev *d, int code, int v)
 	switch (code) {
 	case ABS_X:
 		d->stick[0] = n;
-		if (!mouse)
+		if (mouse != 1)
 			dirs(d, SRC_STICK, n, LEFT, RIGHT);
 		break;
 	case ABS_Y:
 		d->stick[1] = n;
-		if (!mouse)
+		if (mouse != 1)
 			dirs(d, SRC_STICK, n, UP, DOWN);
 		break;
 	case ABS_RX: d->stick[2] = n; break;
@@ -610,9 +626,9 @@ adddev(const char *path, int fd)
 	/* with a copy the pad stays ours for good, the copy follows grab */
 	if (padd >= 0 && isreal(path) && (d->clone = mkclone(d, name, &id, keys, absb)) >= 0)
 		ioctl(fd, EVIOCGRAB, 1);
-	else if (grab)
+	else if (quiet())
 		ioctl(fd, EVIOCGRAB, 1);
-	if (d->clone >= 0 && grab)
+	if (d->clone >= 0 && quiet())
 		clonegrab(d, 1);
 	out("pad add %04x %s", id.vendor, name);
 	if (id.bustype == BUS_BLUETOOTH)
@@ -751,7 +767,7 @@ timeout(void)
 		next = hdeadline;
 	if (rep >= 0 && (next < 0 || repat < next))
 		next = repat;
-	if (mouse && mousemove(0) && (next < 0 || mousetick < next))
+	if (mouse == 1 && mousemove(0) && (next < 0 || mousetick < next))
 		next = mousetick;
 	return next < 0 ? -1 : next > t ? (int)(next - t) : 0;
 }
@@ -770,25 +786,35 @@ tick(void)
 		out("nav %s", names[rep]);
 		repat = t + RATEMS;
 	}
-	if (mouse && t >= mousetick && mousemove(0)) {
+	if (mouse == 1 && t >= mousetick && mousemove(0)) {
 		mousemove(1);
 		mousetick = t + TICKMS;
 	}
 }
 
 static void
+applygrab(void)
+{
+	static int was;
+	int i;
+	if (was == quiet())
+		return;
+	was = quiet();
+	for (i = 0; i < ndev; i++)
+		if (testmode || devs[i].kb)
+			continue;
+		else if (devs[i].clone >= 0)
+			clonegrab(&devs[i], was);
+		else
+			ioctl(devs[i].fd, EVIOCGRAB, was);
+}
+
+static void
 command(char *l)
 {
-	int i;
 	if (!strncmp(l, "grab ", 5)) {
 		grab = atoi(l + 5);
-		for (i = 0; i < ndev; i++)
-			if (testmode || devs[i].kb)
-				continue;
-			else if (devs[i].clone >= 0)
-				clonegrab(&devs[i], grab);
-			else
-				ioctl(devs[i].fd, EVIOCGRAB, grab);
+		applygrab();
 		out("grab %d", grab);
 	} else if (!strncmp(l, "mouse ", 6)) {
 		setmouse(atoi(l + 6));
@@ -1000,7 +1026,7 @@ main(int argc, char **argv)
 			}
 			for (k = 0; r > 0 && k < (int)(r / sizeof *ev); k++)
 				event(&devs[i], ev[k].type, ev[k].code, ev[k].value);
-			if (devs[i].clone >= 0 && !grab && r > 0) {
+			if (devs[i].clone >= 0 && !quiet() && r > 0) {
 				int m = 0;
 				for (k = 0; k < (int)(r / sizeof *ev); k++)
 					if (ev[k].type != EV_KEY || ev[k].code != BTN_MODE)

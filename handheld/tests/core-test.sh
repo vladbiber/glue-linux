@@ -12,7 +12,7 @@ hh_win app1; hh_win app2
 ok "two apps on own workspaces"    'hh_status | grep -q " 1,1,0"'
 hh_pad home;                        S1=$(hh_status); hh_shot core-app >/dev/null
 ok "home tap goes to the last app" 'echo "$S1" | grep -q "HEADLESS-1 1 1 "'
-mstate() { sed -n 's/.*glue-handheld: front .* mouse /mouse /p' "$HH_W/qs.log" | tail -1; }
+mstate() { sed -n 's/.*glue-handheld: front .* mouse /mouse /p' "$HH_W/qs.log" | tail -1 | sed 's/ mode [01]$//'; }
 ok "an app that is not a game gets the stick as mouse" '[ "$(mstate)" = "mouse true" ]'
 hh_pad home2; sleep 0.5;            S2=$(hh_status)
 ok "double tap flips to app1"      'echo "$S2" | grep -q "HEADLESS-1 1 0 "'
@@ -42,7 +42,11 @@ ok "the quick menu turns the app's mouse off" '[ "$(mstate)" = "mouse false" ] &
 hh_pad qam; for _ in 1 2 3 4 5; do hh_pad down; done; hh_pad a; sleep 0.3
 ok "and back on, then closes"     '[ "$(mstate)" = "mouse true" ] && ! grep -q "app3" "$HH_W/home/.config/glue-handheld/settings.json"'
 hh_win rocks.shy.VacuumTube
-ok "YouTube's TV app keeps the pad" '[ "$(mstate)" = "mouse false" ]'
+ok "YouTube's TV app gets a remote, no pointer" '[ "$(mstate)" = "mouse false mode 2" ]'
+hh_pad combo select l3;             sleep 0.3
+ok "Share+L3 gives it a pointer"   '[ "$(mstate)" = "mouse true" ]'
+hh_pad combo select l3;             sleep 0.3
+ok "and the remote back"           '[ "$(mstate)" = "mouse false mode 2" ]'
 bstate() { sed -n 's/.*glue-handheld: \(front .*\) mouse .*/\1/p' "$HH_W/qs.log" | tail -1; }
 WAYLAND_DISPLAY=$HH_SOCK foot -a closer sleep 600 >/dev/null 2>&1 & CL=$!; sleep 1
 kill $CL; sleep 1

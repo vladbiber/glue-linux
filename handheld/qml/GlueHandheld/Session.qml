@@ -71,7 +71,9 @@ Singleton {
 
     // apps without pad support: while one is in front the stick moves the pointer and A clicks
     readonly property bool appMouse: front === "" && Windows.active !== null && mouseFor(Windows.active.appId)
-    onAppMouseChanged: Pad.send("mouse " + (appMouse ? 1 : 0))
+    // YouTube's TV app listens only to Steam's virtual pad while Steam runs, even a hung one: it gets remote keys
+    readonly property int padMode: appMouse ? 1 : front === "" && /vacuumtube/i.test(Windows.active?.appId ?? "") ? 2 : 0
+    onPadModeChanged: Pad.send("mouse " + padMode)
     function mouseFor(appId) {
         return Settings.data.mouseApps[appId || ""] ?? (Settings.data.appMouse && !padApp(appId));
     }
@@ -96,7 +98,7 @@ Singleton {
             m[id] = on;
         Settings.data.mouseApps = m;
     }
-    // games, and apps that read the pad themselves (YouTube's TV interface, Kodi)
+    // games, and apps that read the pad themselves (Kodi) or get it as a remote (YouTube's TV interface)
     function padApp(appId) {
         const e = DesktopEntries.heuristicLookup(appId || "");
         const own = /^(steam|gamescope|retroarch|org\.vinegarhq\.sober|cs2|kodi|tv\.kodi|vacuumtube|rocks\.shy\.vacuumtube)/i;
@@ -141,6 +143,14 @@ Singleton {
                 root.openSettings("bluetooth");
             else if (name === "settings")
                 root.settings ? (root.settings = "") : root.openSettings("");
+        }
+    }
+    // gluewc: the pad's pointer or a tap landed in an app's text field
+    Connections {
+        target: Hyprland
+        function onRawEvent(e) {
+            if (e.name === "textfield" && Pad.pads && root.front === "")
+                root.keyboard = true;
         }
     }
     Connections {
