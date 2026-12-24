@@ -12,7 +12,7 @@ PanelWindow {
     property string armed: ""       // power action waiting for a second A
     readonly property real u: screen ? Math.max(1, Math.min(screen.width / 1280, screen.height / 800)) : 1
     readonly property var powers: [
-        { id: "suspend", name: "Suspend" }, { id: "reboot", name: "Restart" },
+        { id: "rest", name: "Rest mode" }, { id: "suspend", name: "Suspend" }, { id: "reboot", name: "Restart" },
         { id: "poweroff", name: "Power off" }, { id: "logout", name: "Log out" }
     ]
 
@@ -180,6 +180,20 @@ PanelWindow {
                     }
                 }
                 PanelItem {
+                    visible: root.page === "main" && Sys.glasses
+                    kind: "toggle"
+                    text: "Glasses as a TV"
+                    detail: "Stays in one place"
+                    checked: Settings.data.tv
+                    onActivated: Settings.data.tv = !Settings.data.tv
+                }
+                PanelItem {
+                    visible: root.page === "main" && Sys.glasses && Settings.data.tv
+                    text: "Put the TV in front of me"
+                    hint: "Place"
+                    onActivated: Session.recenter()
+                }
+                PanelItem {
                     visible: root.page === "main"
                     text: "Settings"
                     onActivated: Session.openSettings("")
@@ -187,7 +201,7 @@ PanelWindow {
                 PanelItem {
                     visible: root.page === "main"
                     text: "Power"
-                    detail: "Suspend, restart, power off"
+                    detail: "Rest, suspend, restart, power off"
                     onActivated: root.go("power")
                 }
                 Repeater {
@@ -195,7 +209,7 @@ PanelWindow {
                     PanelItem {
                         required property var modelData
                         text: modelData.name
-                        detail: root.armed === modelData.id ? "Press A again" : ""
+                        detail: root.armed === modelData.id ? "Press A again" : modelData.id === "rest" ? "Closes apps, screen off" : ""
                         hint: root.armed === modelData.id ? "Confirm" : "Select"
                         onActivated: root.power(modelData.id)
                     }

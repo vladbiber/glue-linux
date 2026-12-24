@@ -104,12 +104,26 @@ still open 3 s later, unless it answered with another window (a "save?" dialog).
 `time`, `now`, `hasBattery`, `battery`, `charging`, `volume`, `muted`,
 `setVolume(v)`, `toggleMute()`, `brightness` (-1 without a backlight),
 `setBrightness(v)`, `online`, `wifi`, `wifiSignal`,
-`power("poweroff"|"reboot"|"suspend"|"logout")`.
+`power("rest"|"poweroff"|"reboot"|"suspend"|"logout")`.
+
+### Idle (singleton) and rest mode
+- Light sleep: after `sleepAfter` minutes without input or sound (`autoSleep` off = never)
+  the screens go off and games are stopped (`glue-handheld-doze`). `asleep`, `wake()`, `sleep()`.
+- Rest mode: `power("rest")` or `glue-handheld-rest` (over SSH too) ends the desktop with
+  everything it started; `glue-handheld-session` then waits on the blank console in
+  `glue-handheld-wake`. `glue-handheld-rest off` opens the desktop again.
+- Both run under `glue-miniserver -w`: lid ignored, asleep after 15 minutes with no job and
+  no connection, woken by a magic packet or a paired controller (71-glue-bluetooth-wake.rules).
+- Both switch wireless controllers off; one connecting again wakes the desktop.
+
+### PadFinder
+With no controller connected: how to connect one, and a question before pairing one found in
+pairing mode (`glue-handheld-btpad`). `ready` says when the screen is free for it.
 
 ### Settings (singleton)
 `Settings.data`: `wallpaper` (path, "" = the desktop's own background; a chosen
 wallpaper also replaces the game-art backgrounds in Home and Five),
-`steamAutostart`, `pins`, `folders`, `recents`, `accent`, `appMouse`, `mouseApps`
+`tv`, `tvSize`, `tvX`, `tvY` (XR glasses as a TV: gluewc `wm:tv`), `steamAutostart`, `autoSleep`, `sleepAfter` (minutes), `pins`, `folders`, `recents`, `accent`, `appMouse`, `mouseApps`
 (app id: mouse mode picked by hand there), `desktop` (per-desktop
 extras keyed by shell name). Assign new values (`pins = [...]`), never mutate.
 

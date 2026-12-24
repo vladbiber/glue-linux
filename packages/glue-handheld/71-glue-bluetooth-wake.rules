@@ -1,0 +1,2 @@
+# a paired controller's PS or Xbox button wakes the machine from sleep, through the USB Bluetooth adapter
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="e0", ATTR{bDeviceSubClass}=="01", ATTR{bDeviceProtocol}=="01", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"

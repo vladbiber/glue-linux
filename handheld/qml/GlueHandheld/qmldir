@@ -5,9 +5,11 @@ singleton Windows 1.0 Windows.qml
 singleton Apps 1.0 Apps.qml
 singleton Session 1.0 Session.qml
 singleton Sys 1.0 Sys.qml
+singleton Idle 1.0 Idle.qml
 singleton Theme 1.0 Theme.qml
 Osk 1.0 Osk.qml
 Osd 1.0 Osd.qml
+PadFinder 1.0 PadFinder.qml
 QuickMenu 1.0 QuickMenu.qml
 SettingsPanel 1.0 SettingsPanel.qml
 singleton Binds 1.0 Binds.qml

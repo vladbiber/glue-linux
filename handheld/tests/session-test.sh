@@ -29,8 +29,8 @@ hh_stubs "$W"
 # a laptop with a TV in: the TV mirrors the built-in panel
 mkdir -p "$W/drm/card1-HDMI-A-1" "$W/drm/card2-eDP-1" "$W/drm/card2-DP-3"
 echo connected | tee "$W/drm/card1-HDMI-A-1/status" > "$W/drm/card2-eDP-1/status"; echo disconnected > "$W/drm/card2-DP-3/status"
-check "a TV mirrors the laptop panel" "[ \"\$(GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/drm $HH/bin/glue-handheld-output)\" = 'output = * mirror=eDP-1' ]"
-check "no panel, no mirror" "[ -z \"\$(GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/none $HH/bin/glue-handheld-output)\" ]"
+check "a TV mirrors the laptop panel" "[ \"\$(HOME=$W GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/drm $HH/bin/glue-handheld-output)\" = 'output = * mirror=eDP-1' ]"
+check "no panel, no mirror" "[ -z \"\$(HOME=$W GLUE_DMI_DIR=$W GLUE_DRM_DIR=$W/none $HH/bin/glue-handheld-output)\" ]"
 cat > "$W/bin/gluewc-session" <<EOF
 #!/bin/sh
 echo "gluewc-session \$*" >> "$W/stubs.log"

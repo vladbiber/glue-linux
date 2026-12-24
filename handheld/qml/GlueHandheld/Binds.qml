@@ -18,6 +18,7 @@ Singleton {
         { name: "Mouse mode", cmd: "@mouse" },
         { name: "Settings", cmd: "@settings" },
         { name: "Home", cmd: "@home" },
+        { name: "Put the glasses TV in front", cmd: "gluewc-hyprctl dispatch wm:xr_recenter" },
         { name: "Screenshot", cmd: "mkdir -p ~/Pictures/Screenshots && grim ~/Pictures/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png" },
         { name: "Volume up", cmd: "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" },
         { name: "Volume down", cmd: "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" },

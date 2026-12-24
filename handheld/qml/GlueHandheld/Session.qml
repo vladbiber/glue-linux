@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 
 // What is in front and what the Home button does. Same for every desktop:
 //   tap        home, or back to the last app when home is shown
@@ -18,8 +19,9 @@ Singleton {
     property string settings: ""    // open settings section, "" when closed
     property bool launching: false
     property string _expect: ""     // the window a launch waits for, "" takes any
-    // who gets the pad now: keyboard, quickmenu, settings, switcher, home, or "" for the app
-    readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : settings ? "settings" : switcher ? "switcher" : homeShown ? "home" : ""
+    property bool finder: false     // PadFinder asks about a controller
+    // who gets the pad now: keyboard, quickmenu, settings, switcher, finder, home, or "" for the app
+    readonly property string front: keyboard ? "keyboard" : quickMenu ? "quickmenu" : settings ? "settings" : switcher ? "switcher" : homeShown ? (finder ? "finder" : "home") : ""
 
     function showHome() {
         quickMenu = false;
@@ -53,6 +55,17 @@ Singleton {
         Apps.refreshSteam();
     }
     property real _scanned: Date.now()
+
+    // gluewc draws the glasses' TV
+    readonly property string tv: "wm:tv:" + [Settings.data.tv ? 1 : 0, Settings.data.tvSize, Settings.data.tvX, Settings.data.tvY].join(",")
+    onTvChanged: tvSend.restart()
+    Timer { id: tvSend; interval: 30; running: Sys.glasses; onTriggered: if (Sys.glasses && !Quickshell.env("GLUE_GREETER")) Hyprland.dispatch(root.tv) }
+    function recenter() {
+        Hyprland.dispatch("wm:xr_recenter");
+    }
+
+    // starts the idle timer, which nothing else here looks at
+    readonly property bool asleep: Idle.asleep
 
     Binding { target: Pad; property: "grab"; value: root.front !== "" }
 
@@ -124,6 +137,8 @@ Singleton {
                 root.keyboard = !root.keyboard;
             else if (name === "home")
                 root.toggleHome();
+            else if (name === "bluetooth")
+                root.openSettings("bluetooth");
             else if (name === "settings")
                 root.settings ? (root.settings = "") : root.openSettings("");
         }

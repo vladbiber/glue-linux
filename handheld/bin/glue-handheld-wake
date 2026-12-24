@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Rest mode's wait: turns the wireless controllers off and ends on the first key,
+button press or controller that connects (its PS or Xbox button does that)."""
+import os, select, subprocess, sys, termios, tty
+
+subprocess.run(["glue-handheld-btpad", "off"], stdin=subprocess.DEVNULL)
+pad = subprocess.Popen(["glue-pad", "-c", "/dev/null"] + os.environ.get("GLUE_WAKE_PAD_ARGS", "").split(),
+                       stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+fds = [pad.stdout.fileno()]
+old = None
+if sys.stdin.isatty():
+    old = termios.tcgetattr(0)
+    tty.setcbreak(0)
+    termios.tcflush(0, termios.TCIFLUSH)
+    fds.append(0)
+try:
+    buf, ready = b"", False
+    while fds:
+        for fd in select.select(fds, [], [])[0]:
+            data = os.read(fd, 4096)
+            if fd == 0 and data:
+                sys.exit(0)
+            if not data:
+                fds.remove(fd)
+                continue
+            buf += data
+            *done, buf = buf.split(b"\n")
+            for line in done:
+                word = line.split(b" ")[0]
+                # what is there before "ready" was connected already
+                if ready and word in (b"press", b"nav", b"home", b"bluetooth"):
+                    sys.exit(0)
+                ready = ready or word == b"ready"
+finally:
+    pad.terminate()
+    if old:
+        termios.tcsetattr(0, termios.TCSANOW, old)

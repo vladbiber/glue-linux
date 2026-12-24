@@ -1,0 +1,16 @@
+#!/bin/sh
+# glue-handheld-rest [on|off]: closes the running console desktop and rests like Miniserver,
+# or brings it back. Works from the desktop and over SSH.
+run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+case ${1:-on} in
+on)
+	if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+		for s in "$run"/wayland-*; do
+			[ -S "$s" ] && WAYLAND_DISPLAY=${s##*/} && export WAYLAND_DISPLAY && break
+		done
+	fi
+	# the file tells glue-handheld-session this is no logout
+	touch "$run/glue-handheld-rest" && exec gluewc-msg quit ;;
+off) exec pkill -u "$(id -u)" -f '^[^ ]*python3 [^ ]*/glue-handheld-wake' ;;
+*) echo "usage: glue-handheld-rest [on|off]" >&2; exit 2 ;;
+esac

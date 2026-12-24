@@ -626,6 +626,50 @@ PanelWindow {
             }
             Note { visible: Sys.brightness < 0; text: "This screen has no brightness control." }
             PanelItem {
+                visible: Sys.glasses
+                kind: "toggle"
+                text: "Glasses as a TV"
+                detail: "Stays in one place in the room"
+                checked: Settings.data.tv
+                onActivated: Settings.data.tv = !Settings.data.tv
+            }
+            PanelItem {
+                visible: Sys.glasses && Settings.data.tv
+                kind: "slider"
+                text: "TV size"
+                detail: Settings.data.tvSize + "%"
+                hint: "Default"
+                value: (Settings.data.tvSize - 40) / 100
+                onSlid: v => Settings.data.tvSize = Math.round(v * 20) * 5 + 40
+                onActivated: Settings.data.tvSize = 85
+            }
+            PanelItem {
+                visible: Sys.glasses && Settings.data.tv
+                kind: "slider"
+                text: "TV height"
+                detail: (Settings.data.tvY > 0 ? "+" : "") + Settings.data.tvY + "°"
+                hint: "Middle"
+                value: (Settings.data.tvY + 20) / 40
+                onSlid: v => Settings.data.tvY = Math.round(v * 20) * 2 - 20
+                onActivated: Settings.data.tvY = 0
+            }
+            PanelItem {
+                visible: Sys.glasses && Settings.data.tv
+                kind: "slider"
+                text: "TV left or right"
+                detail: (Settings.data.tvX > 0 ? "+" : "") + Settings.data.tvX + "°"
+                hint: "Middle"
+                value: (Settings.data.tvX + 40) / 80
+                onSlid: v => Settings.data.tvX = Math.round(v * 20) * 4 - 40
+                onActivated: Settings.data.tvX = 0
+            }
+            PanelItem {
+                visible: Sys.glasses && Settings.data.tv
+                text: "Put the TV in front of me"
+                hint: "Place"
+                onActivated: Session.recenter()
+            }
+            PanelItem {
                 text: "Wallpaper"
                 detail: Settings.data.wallpaper ? Settings.data.wallpaper.replace(/^.*\//, "") : "Desktop default"
                 onActivated: Session.settings = "wallpaper"
@@ -882,12 +926,12 @@ PanelWindow {
                 function onCurrentChanged() { pp.armed = ""; }
             }
             Repeater {
-                model: [{ id: "suspend", name: "Suspend" }, { id: "reboot", name: "Restart" },
+                model: [{ id: "rest", name: "Rest mode" }, { id: "suspend", name: "Suspend" }, { id: "reboot", name: "Restart" },
                     { id: "poweroff", name: "Power off" }, { id: "logout", name: "Log out" }]
                 PanelItem {
                     required property var modelData
                     text: modelData.name
-                    detail: pp.armed === modelData.id ? "Press A again" : ""
+                    detail: pp.armed === modelData.id ? "Press A again" : modelData.id === "rest" ? "Closes apps, screen off, wakes from the controller" : ""
                     hint: pp.armed === modelData.id ? "Confirm" : "Select"
                     onActivated: {
                         if (pp.armed !== modelData.id) {
@@ -899,6 +943,21 @@ PanelWindow {
                         Sys.power(modelData.id);
                     }
                 }
+            }
+            PanelItem {
+                kind: "toggle"
+                text: "Light sleep when idle"
+                detail: "Screen off, games paused"
+                checked: Settings.data.autoSleep
+                onActivated: Settings.data.autoSleep = !Settings.data.autoSleep
+            }
+            PanelItem {
+                readonly property var steps: [5, 10, 15, 30, 60]
+                visible: Settings.data.autoSleep
+                text: "Light sleep after"
+                detail: Settings.data.sleepAfter + " minutes"
+                hint: "Change"
+                onActivated: Settings.data.sleepAfter = steps[(steps.indexOf(Settings.data.sleepAfter) + 1) % steps.length]
             }
         }
     }

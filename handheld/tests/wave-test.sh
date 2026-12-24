@@ -77,7 +77,7 @@ hh_pad home
 ok "Home closes it" 'has "\"settings\":\"\"" && has "\"front\":\"home\""'
 
 # power asks first; the bench only logs it
-hh_pad left; hh_pad down; hh_pad down; hh_pad a
+hh_pad left; hh_pad down; hh_pad down; hh_pad down; hh_pad a
 ok "Suspend asks" 'has "\"confirm\":\"suspend\""'
 hh_pad b
 ok "B says no" 'has "\"confirm\":\"\"" && ! grep -q "power suspend" "$HH_W/qs.log"'

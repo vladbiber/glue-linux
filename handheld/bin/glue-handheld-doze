@@ -1,0 +1,28 @@
+#!/bin/sh
+# glue-handheld-doze [PID...]: light sleep. Screens off and these games paused until stdin
+# closes, so a desktop that crashes cannot leave them stopped. Run under glue-miniserver -w,
+# which puts the machine to sleep once nothing is left running.
+tree() {
+	for p in "$@"; do
+		echo "$p"
+		# shellcheck disable=SC2046
+		tree $(ps -o pid= --ppid "$p")
+	done
+}
+screens() {
+	gluewc-msg status | while read -r name _; do gluewc-msg -o "$name" power "$1"; done
+}
+games=
+[ $# -gt 0 ] && games=$(tree "$@")
+wake() {
+	# shellcheck disable=SC2086
+	[ -n "$games" ] && kill -CONT $games 2>/dev/null
+	screens on
+}
+trap wake EXIT
+trap 'exit 0' HUP INT TERM
+# shellcheck disable=SC2086
+[ -n "$games" ] && kill -STOP $games 2>/dev/null
+screens off
+glue-handheld-btpad off
+cat >/dev/null

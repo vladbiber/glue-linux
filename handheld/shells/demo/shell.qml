@@ -92,4 +92,5 @@ ShellRoot {
     QuickMenu {}
     SettingsPanel {}
     Osk {}
+    PadFinder { ready: Session.front === "home" || Session.front === "finder" }
 }

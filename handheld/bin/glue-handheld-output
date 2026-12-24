@@ -17,3 +17,7 @@ for c in "$drm"/card*-eDP-* "$drm"/card*-LVDS-* "$drm"/card*-DSI-*; do
 	echo "output = * mirror=${n#card*-}"
 	break
 done
+# head tracker for XR glasses as a TV; gluewc runs it only while they show one
+tracker=${HOME:-}/.local/bin/xr-driver-run
+[ -x "$tracker" ] && echo "xr_driver = $tracker"
+exit 0

@@ -27,6 +27,7 @@ ShellRoot {
             Switcher { screen: on.modelData }
             Osk { screen: on.modelData }
             Osd { screen: on.modelData }
+            PadFinder { screen: on.modelData; ready: Session.front === "home" || Session.front === "finder" }
             QuickMenu { screen: on.modelData }
             SettingsPanel { screen: on.modelData }
         }

@@ -52,6 +52,7 @@ K 125 1; K 28 1; K 28 0; K 125 0; sleep 0.4; mark supertab
 K 125 1; K 59 1; K 59 0; K 125 0; sleep 0.4; mark superf1
 K 172 1; K 172 0; sleep 0.08; K 172 1; K 172 0; sleep 0.4; mark remote
 K 30 1; K 30 0; K 105 1; K 105 0; mark keys
+echo b >&4;                             mark air
 
 ok "ready and binds read"     'grep -qx "binds 4" "$W/out" && grep -qx ready "$W/out"'
 ok "a press and release"      '[ "$(between start press | tr "\n" ,)" = "press a,release a," ]'
@@ -78,6 +79,7 @@ ok "Super+Enter is the home+a bind" '[ "$(between superq supertab)" = "action x"
 ok "Super+F1 is QAM, no Home tap" '[ "$(between supertab superf1 | tr "\n" ,)" = "press qam,release qam," ]'
 ok "remote Home double"       '[ "$(between superf1 remote)" = "home double" ]'
 ok "other keys stay the app's" '[ -z "$(between remote keys)" ]'
+ok "a pad over Bluetooth is told" '[ "$(between keys air)" = "bluetooth" ]'
 kill -0 $PID 2>/dev/null; ok "still running" '[ $? -eq 0 ]'
 [ $fails -eq 0 ] && echo "all passed" || { cat "$W/out"; cat "$W/err"; }
 exit $fails

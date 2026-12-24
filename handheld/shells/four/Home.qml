@@ -48,6 +48,7 @@ PanelWindow {
         { name: "Quick menu", glyph: "quickmenu", info: "Volume, brightness, Wi-Fi and more", act: () => Session.quickMenu = true },
         { name: "Settings", glyph: "settings", info: "Display, sound, network and the system", act: () => Session.openSettings("") },
         { name: "Power", glyph: "power", info: "Sleep, restart or turn off", act: () => showMenu("Power", [
+            { label: "Rest mode", act: () => Sys.power("rest") },
             { label: "Sleep", act: () => Sys.power("suspend") },
             { label: "Restart", act: () => Sys.power("reboot") },
             { label: "Turn off", act: () => Sys.power("poweroff") },

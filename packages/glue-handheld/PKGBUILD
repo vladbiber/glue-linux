@@ -3,13 +3,13 @@
 # by scripts/make-iso.sh - makepkg won't resolve ../../ relative source paths.
 pkgname=glue-handheld
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc="Glue Linux handheld edition: controller daemon, console-style home screens, login screen and sessions"
 arch=('x86_64')
 url="https://github.com/vladbiber/glue-linux"
 license=('GPL-3.0-or-later')
 depends=('gluewc' 'quickshell' 'wtype' 'grim' 'python' 'brightnessctl' 'wireplumber'
-         'networkmanager' 'noto-fonts')
+         'networkmanager' 'noto-fonts' 'glue-settings>=1-22' 'bluez-utils' 'libpulse')
 optdepends=('greetd: the console-style login screen'
             'steam: games on the home screen'
             'gamescope: Steam Gaming Mode session'
@@ -19,8 +19,8 @@ optdepends=('greetd: the console-style login screen'
             'hhd: controllers and TDP on the ROG Ally, Legion Go and GPD handhelds')
 backup=('etc/glue-pad/binds.conf')
 install=glue-handheld.install
-source=('70-glue-uinput.rules' 'glue-handheld-modules.conf')
-sha256sums=('SKIP' 'SKIP')
+source=('70-glue-uinput.rules' '71-glue-bluetooth-wake.rules' 'glue-handheld-modules.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 prepare() {
     rm -rf "$srcdir/handheld"
@@ -58,6 +58,7 @@ package() {
     install -Dm644 "$startdir/sysusers.conf" "$pkgdir/usr/lib/sysusers.d/glue-handheld.conf"
     install -Dm644 "$startdir/tmpfiles.conf" "$pkgdir/usr/lib/tmpfiles.d/glue-handheld.conf"
     install -Dm644 "$srcdir/70-glue-uinput.rules" "$pkgdir/usr/lib/udev/rules.d/70-glue-uinput.rules"
+    install -Dm644 "$srcdir/71-glue-bluetooth-wake.rules" "$pkgdir/usr/lib/udev/rules.d/71-glue-bluetooth-wake.rules"
     install -Dm644 "$srcdir/glue-handheld-modules.conf" "$pkgdir/usr/lib/modules-load.d/glue-handheld.conf"
     # hhd ships only systemd units
     install -Dm644 "$startdir/dinit.d/hhd" "$pkgdir/etc/dinit.d/hhd"

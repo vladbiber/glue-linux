@@ -13,7 +13,7 @@ cfg=$XDG_RUNTIME_DIR/glue-greeter-gluewc.conf
 	cat "$here/gluewc.conf"
 	command -v glue-handheld-output >/dev/null && glue-handheld-output
 } > "$cfg"
-export GLUEWC_CONFIG=$cfg QT_QPA_PLATFORM=wayland
+export GLUE_GREETER=1 GLUEWC_CONFIG=$cfg QT_QPA_PLATFORM=wayland
 # no pad shortcuts here: they would run their commands as the greeter user
 export GLUE_PAD_ARGS=${GLUE_PAD_ARGS:--c /dev/null}
 export QML_IMPORT_PATH="$(dirname "$here")/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"

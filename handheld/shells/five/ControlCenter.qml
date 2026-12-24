@@ -328,6 +328,7 @@ PanelWindow {
         x: Math.max(24 * cc.s, Math.min(cc.width - width - 24 * cc.s, iconRow.x + iconRow.width - width / 2))
         y: iconRow.y - 34 * cc.s - height
         items: cc.pop === "power" ? [
+            { label: "Rest mode", act: () => cc.power("rest") },
             { label: "Sleep", act: () => cc.power("suspend") },
             { label: "Restart", act: () => cc.power("reboot") },
             { label: "Power off", act: () => cc.power("poweroff") },

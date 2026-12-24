@@ -1,0 +1,63 @@
+#!/bin/sh
+# Bluetooth controllers for the desktops and the login screen.
+# find          prints the controllers in pairing mode over and over: "pad ADDRESS NAME" lines, then "end"
+# connect ADDR  pairs, trusts and connects one; exit 0 once it is connected
+# off           disconnects them all, which switches them off
+bt() { timeout 25 bluetoothctl "$@" </dev/null 2>/dev/null; }
+isnew() {
+	# controllers only answer a search in pairing mode, and only then have an RSSI:
+	# one that is "Paired" here and answers has forgotten this machine
+	info=$(bt info "$1")
+	case $info in *"Icon: input-gaming"*) ;; *) return 1 ;; esac
+	case $info in *"Connected: yes"*) return 1 ;; esac
+	case $info in *RSSI:*) return 0 ;; esac
+	return 1
+}
+scan() {
+	timeout "$1" bluetoothctl --timeout "$1" scan on </dev/null >/dev/null 2>&1 &
+	scanner=$!
+	trap 'kill $scanner 2>/dev/null; exit' HUP INT TERM PIPE
+}
+case ${1:-} in
+find)
+	while :; do
+		scan 8
+		sleep 5
+		bt devices | while read -r _ addr name; do
+			# still unnamed: written like its address
+			case $name in "" | ??-??-??-??-??-??) continue ;; esac
+			isnew "$addr" && echo "pad $addr $name"
+		done
+		echo end
+		wait $scanner
+	done ;;
+connect)
+	addr=$2
+	scan 40
+	# the old key is useless to a controller that forgot it
+	bt info "$addr" | grep -q "Paired: yes" && bt remove "$addr" >/dev/null
+	i=0
+	until isnew "$addr"; do
+		i=$((i + 1))
+		[ $i -gt 20 ] && { kill $scanner 2>/dev/null; exit 1; }
+		sleep 1
+	done
+	bt --agent NoInputNoOutput pair "$addr" >/dev/null
+	bt trust "$addr" >/dev/null
+	kill $scanner 2>/dev/null
+	for i in 1 2 3; do
+		bt info "$addr" | grep -q "Connected: yes" && break
+		bt connect "$addr" >/dev/null
+		sleep 1
+	done
+	info=$(bt info "$addr")
+	case $info in *"Paired: yes"*) ;; *) exit 1 ;; esac
+	case $info in *"Connected: yes"*) exit 0 ;; esac
+	exit 1 ;;
+off)
+	bt devices Connected | while read -r _ addr _; do
+		bt info "$addr" | grep -q "Icon: input-gaming" && bt disconnect "$addr" >/dev/null
+	done
+	exit 0 ;;
+*) echo "usage: glue-handheld-btpad find|connect ADDRESS|off" >&2; exit 2 ;;
+esac

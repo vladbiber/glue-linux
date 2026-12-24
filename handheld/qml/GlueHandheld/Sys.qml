@@ -13,6 +13,9 @@ Singleton {
     // the built-in panel when there is one: a TV plugged in mirrors it (glue-handheld-output)
     readonly property var screen: Quickshell.screens.find(s => /^(eDP|LVDS|DSI)/.test(s.name)) ?? Quickshell.screens[0] ?? null
 
+    // XR glasses; GLUE_GLASSES=1 pretends in the bench
+    readonly property bool glasses: !!Quickshell.env("GLUE_GLASSES") || Quickshell.screens.some(s => /viture/i.test(s.model + " " + s.name))
+
     readonly property date now: clock.date
     readonly property string time: Qt.formatTime(clock.date, "HH:mm")
 
@@ -95,7 +98,8 @@ Singleton {
     }
     Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: net.running = true }
 
-    // poweroff reboot suspend logout; GLUE_HANDHELD_DRYRUN only logs
+    // rest poweroff reboot suspend logout; rest closes everything and waits, screen off, for the
+    // controller or a remote login (glue-handheld-session); GLUE_HANDHELD_DRYRUN only logs
     function power(action) {
         if (Quickshell.env("GLUE_HANDHELD_DRYRUN")) {
             console.log("glue-handheld: power " + action);
@@ -103,6 +107,8 @@ Singleton {
         }
         if (action === "logout")
             Quickshell.execDetached(["gluewc-msg", "quit"]);
+        else if (action === "rest")
+            Quickshell.execDetached(["glue-handheld-rest"]);
         else
             Quickshell.execDetached(["loginctl", action]);
     }

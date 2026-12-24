@@ -326,6 +326,7 @@ ShellRoot {
         Scope {
             id: on
             required property var modelData
+            PadFinder { screen: on.modelData; login: true; ready: root.mode === "users" }
             PanelWindow {
                 id: win
                 screen: on.modelData
@@ -337,7 +338,7 @@ ShellRoot {
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Top
                 WlrLayershell.namespace: "glue-greeter"
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+                WlrLayershell.keyboardFocus: Session.finder ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
 
                 Rectangle {
                     anchors.fill: parent

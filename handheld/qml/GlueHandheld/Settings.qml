@@ -25,6 +25,12 @@ Singleton {
             id: adapter
             property string wallpaper: ""        // empty: the desktop's own background
             property bool steamAutostart: false  // read by glue-handheld-session
+            property bool autoSleep: true        // light sleep when nobody plays or watches
+            property int sleepAfter: 15          // minutes
+            property bool tv: false              // XR glasses show a TV fixed in the room
+            property int tvSize: 85              // percent of the view
+            property int tvX: 0                  // degrees right
+            property int tvY: 0                  // degrees up
             property var pins: []                // app ids, in order
             property var folders: []             // [{name, apps: [ids]}]
             property var recents: []             // app ids, newest first

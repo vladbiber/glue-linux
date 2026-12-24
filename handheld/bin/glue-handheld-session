@@ -1,17 +1,53 @@
 #!/bin/sh
 # glue-handheld-session SHELL: what the login screen runs for a handheld desktop.
+# When the desktop ends with a rest request, everything it started is closed and the
+# machine waits like Miniserver (screen off, reachable) until glue-handheld-wake ends.
 shell=${1:-home}
 data=${GLUE_HANDHELD_DATA:-/usr/share/glue-handheld}
 [ -d "$data/shells/$shell" ] || shell=home
-cfg="${XDG_RUNTIME_DIR:-/tmp}/glue-handheld-gluewc.conf"
+run=${XDG_RUNTIME_DIR:-/tmp}
+cfg="$run/glue-handheld-gluewc.conf"
+rest="$run/glue-handheld-rest"
 user="${XDG_CONFIG_HOME:-$HOME/.config}/glue-handheld/gluewc.conf"
-{
-	cat "$data/session/gluewc.conf"
-	glue-handheld-output
-	# user overrides last, so they win
-	[ -r "$user" ] && cat "$user"
-} > "$cfg"
 export GLUEWC_CONFIG="$cfg"
 # NVIDIA: scanning a client buffer straight out can flicker; compose every frame
 [ -d /sys/module/nvidia_drm ] && export WLR_SCENE_DISABLE_DIRECT_SCANOUT=1
-exec gluewc-session -s "glue-handheld-shell $shell"
+
+# what the login session still runs, but this script. SSH logins are sessions of their own.
+leftovers() {
+	sid=$(sed -n 's/^0:://p' /proc/self/cgroup)
+	sid=${sid#/}
+	[ -n "$sid" ] && [ "$sid" = "${XDG_SESSION_ID:-}" ] || return 0
+	while read -r p; do
+		[ "$p" != "$$" ] && [ "$(stat -c %u "/proc/$p" 2>/dev/null)" = "$(id -u)" ] && echo "$p"
+	done < "/sys/fs/cgroup/$sid/cgroup.procs"
+}
+closeall() {
+	pids=$(leftovers)
+	# shellcheck disable=SC2086
+	for sig in TERM CONT; do kill -$sig $pids 2>/dev/null; done
+	i=0
+	# shellcheck disable=SC2086
+	while [ $i -lt 10 ] && kill -0 $pids 2>/dev/null; do
+		sleep 0.5
+		i=$((i + 1))
+	done
+	pids=$(leftovers)
+	# shellcheck disable=SC2086
+	kill -KILL $pids 2>/dev/null
+}
+
+while :; do
+	{
+		cat "$data/session/gluewc.conf"
+		glue-handheld-output
+		# user overrides last, so they win
+		[ -r "$user" ] && cat "$user"
+	} > "$cfg"
+	rm -f "$rest"
+	gluewc-session -s "glue-handheld-shell $shell"
+	code=$?
+	[ -e "$rest" ] || exit $code
+	closeall
+	glue-miniserver -w glue-handheld-wake
+done

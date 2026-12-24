@@ -188,6 +188,7 @@ PanelWindow {
     }
     function userMenu() {
         openMenu("top", [
+            { label: "Rest mode", act: () => { closeMenu(); Sys.power("rest"); } },
             { label: "Sleep", act: () => { closeMenu(); Sys.power("suspend"); } },
             { label: "Restart", act: () => { closeMenu(); Sys.power("reboot"); } },
             { label: "Power off", act: () => { closeMenu(); Sys.power("poweroff"); } },

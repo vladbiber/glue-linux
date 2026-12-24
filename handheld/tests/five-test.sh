@@ -84,7 +84,7 @@ hh_shot "$tag-brightness" >/dev/null
 ok "brightness card sets brightness" 'hh_stublog | grep -q "brightnessctl -q set"'
 hh_pad b
 for i in 1 2 3 4 5 6; do HH_STEP=0.05 hh_pad right; done
-hh_pad a; hh_pad down; hh_pad a;      sleep 0.3
+hh_pad a; hh_pad down; hh_pad down; hh_pad a; sleep 0.3
 ok "power > Restart is a dry run"    'grep -q "power reboot" "$HH_W/qs.log"'
 
 # switcher while Home is held

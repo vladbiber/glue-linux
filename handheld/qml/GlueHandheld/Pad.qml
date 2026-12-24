@@ -50,6 +50,13 @@ Singleton {
         const sp = line.indexOf(" ");
         const cmd = sp < 0 ? line : line.slice(0, sp);
         const arg = sp < 0 ? "" : line.slice(sp + 1);
+        if (["nav", "press", "home", "action", "bluetooth"].indexOf(cmd) >= 0) {
+            // the press that wakes the screen does nothing else
+            const slept = Idle.asleep;
+            Idle.touch();
+            if (slept)
+                return;
+        }
         if (cmd === "nav" || cmd === "press" || cmd === "home")
             hideCursor();
         switch (cmd) {
@@ -76,6 +83,10 @@ Singleton {
     function key(event) {
         if ((event.isAutoRepeat && !(event.key >= Qt.Key_Left && event.key <= Qt.Key_Down)) || event.modifiers & Qt.MetaModifier)
             return true;
+        if (Idle.asleep) {
+            Idle.wake();
+            return true;
+        }
         front = Session.front;
         hideCursor();
         switch (event.key) {
@@ -91,6 +102,7 @@ Singleton {
         case Qt.Key_Menu: case Qt.Key_MenuKB: pressed("start"); return true;
         case Qt.Key_Home: home("tap"); return true;
         case Qt.Key_F1: action("quickmenu"); return true;
+        case Qt.Key_F2: action("bluetooth"); return true;
         }
         return false;
     }

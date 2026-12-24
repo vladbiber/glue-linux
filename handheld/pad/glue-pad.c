@@ -2,7 +2,7 @@
  * Prints one line per event for the shell on stdout, runs the user's binds
  * and, in mouse mode, drives a virtual mouse for desktops that need a pointer.
  *
- * stdout: ready | pad add VENDOR NAME | pad remove VENDOR | press B | release B | nav DIR
+ * stdout: ready | pad add VENDOR NAME | bluetooth (that pad came over the air) | pad remove VENDOR | press B | release B | nav DIR
  *         home tap|double|hold|prev|next|release | action NAME | binds N | mouse 0|1
  *         grab 0|1 | record 0|1
  * stdin:  grab 0|1 | mouse 0|1 | record 0|1
@@ -615,6 +615,8 @@ adddev(const char *path, int fd)
 	if (d->clone >= 0 && grab)
 		clonegrab(d, 1);
 	out("pad add %04x %s", id.vendor, name);
+	if (id.bustype == BUS_BLUETOOTH)
+		out("bluetooth");
 }
 
 static void
@@ -864,7 +866,7 @@ paddread(void)
 }
 
 /* -t FIFO feeds a fake pad: "k CODE VALUE" keys, "a CODE VALUE" axes, "v VENDOR" its maker,
- * "K CODE VALUE" a keyboard key */
+ * "K CODE VALUE" a keyboard key, "b" it came over Bluetooth */
 static void
 testline(char *l)
 {
@@ -873,6 +875,10 @@ testline(char *l)
 	if (l[0] == 'v') {
 		devs[0].vendor = strtol(l + 1, NULL, 16);
 		out("pad add %04x test", devs[0].vendor);
+		return;
+	}
+	if (l[0] == 'b') {
+		out("bluetooth");
 		return;
 	}
 	if (sscanf(l + 1, "%d %d", &code, &val) == 2)

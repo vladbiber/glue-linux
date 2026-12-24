@@ -31,7 +31,7 @@ PanelWindow {
 
     readonly property var usersList: [
         { title: "Turn Off", glyph: "power", power: "poweroff" }, { title: "Restart", glyph: "restart", power: "reboot" },
-        { title: "Suspend", glyph: "moon", power: "suspend" }, { title: "Log Out", glyph: "logout", power: "logout" }
+        { title: "Rest Mode", glyph: "moon", power: "rest" }, { title: "Suspend", glyph: "moon", power: "suspend" }, { title: "Log Out", glyph: "logout", power: "logout" }
     ]
     readonly property var settingsList: [
         { title: "Wallpaper", glyph: "image", section: "wallpaper" }, { title: "Controller", glyph: "pad", section: "controller" },
@@ -471,7 +471,7 @@ PanelWindow {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 70 * home.u
-                text: ({ poweroff: "Turn off the system?", reboot: "Restart the system?", suspend: "Suspend the system?", logout: "Log out?" })[home.confirm] ?? ""
+                text: ({ poweroff: "Turn off the system?", reboot: "Restart the system?", rest: "Close everything and rest?", suspend: "Suspend the system?", logout: "Log out?" })[home.confirm] ?? ""
                 color: "white"
                 font.family: "Noto Sans"
                 font.pixelSize: 32 * home.u
