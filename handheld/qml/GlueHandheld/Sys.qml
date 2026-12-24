@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Quickshell.Services.Pipewire
@@ -13,8 +14,8 @@ Singleton {
     // the built-in panel when there is one: a TV plugged in mirrors it (glue-handheld-output)
     readonly property var screen: Quickshell.screens.find(s => /^(eDP|LVDS|DSI)/.test(s.name)) ?? Quickshell.screens[0] ?? null
 
-    // XR glasses; GLUE_GLASSES=1 pretends in the bench
-    readonly property bool glasses: !!Quickshell.env("GLUE_GLASSES") || Quickshell.screens.some(s => /viture/i.test(s.model + " " + s.name))
+    // XR glasses, by description: wl_output has no model; GLUE_GLASSES=1 pretends in the bench
+    readonly property bool glasses: !!Quickshell.env("GLUE_GLASSES") || Hyprland.monitors.values.some(m => /viture/i.test(m.description))
 
     readonly property date now: clock.date
     readonly property string time: Qt.formatTime(clock.date, "HH:mm")
