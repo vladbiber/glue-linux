@@ -55,10 +55,11 @@ cat > "$HH_W/bin/bluetoothctl" <<S
 #!/bin/sh
 echo "bluetoothctl \$*" >> "$HH_W/stubs.log"
 case "\$*" in
-*"scan on") sleep 8 ;;
+*"scan on") trap 'rm -f "$HH_W/scanning"; exit' TERM; touch "$HH_W/scanning"; sleep 8 & wait; rm -f "$HH_W/scanning" ;;
 "devices Connected") echo "Device AA:BB:CC:DD:EE:FF DualSense" ;;
 devices) echo "Device AA:BB:CC:DD:EE:FF DualSense"; echo "Device 11:22:33:44:55:66 11-22-33-44-55-66" ;;
-*pair\ *) touch "$HH_W/joined" ;;
+# like the real radio: no answer during a search, and the first try is lost
+*pair\ *) [ -e "$HH_W/scanning" ] || { [ -e "$HH_W/tried" ] && touch "$HH_W/joined"; touch "$HH_W/tried"; } ;;
 info*) echo "	Icon: input-gaming"
 	[ -e "$HH_W/joined" ] && printf '\tPaired: yes\n\tConnected: yes\n' || printf '\tPaired: no\n\tConnected: no\n'
 	[ -e "$HH_W/pairing" ] && printf '\tRSSI: 0xffffffc9 (-55)\n' ;;
@@ -72,7 +73,8 @@ hh_shot rest-ask >/dev/null; key Escape; sleep 9
 ok "Esc: not now, and not again"        'state | grep -q "^front home" && ! hh_stublog | grep -q "pair AA"'
 rm "$HH_W/pairing"; sleep 18; touch "$HH_W/pairing"
 ok "pairing mode again asks again"      'until_ 40 "state | grep -q \"^front finder\""'
-key Return; sleep 4
+key Return; until_ 20 '[ -e "$HH_W/joined" ]'; sleep 2
+ok "pairing waits out the search and tries again" '[ -e "$HH_W/joined" ]'
 ok "Enter pairs and trusts it"          'hh_stublog | grep -q "NoInputNoOutput pair AA:BB:CC:DD:EE:FF" && hh_stublog | grep -q "trust AA:BB"'
 ok "and gives home back"                'state | grep -q "^front home"'
 key F2

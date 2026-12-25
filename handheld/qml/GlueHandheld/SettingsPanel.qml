@@ -850,8 +850,15 @@ PanelWindow {
                     it.dev.forget();
             }
             function use(d) {
+                if (joiner.running || d.state === BluetoothDeviceState.Connecting)
+                    return;
+                failed = "";
                 if (d.connected) {
                     d.disconnect();
+                } else if (!d.paired && d.icon === "input-gaming") {
+                    pending = d.address;
+                    joiner.command = ["glue-handheld-btpad", "connect", d.address];
+                    joiner.running = true;
                 } else if (d.paired) {
                     d.trusted = true;
                     d.connect();
@@ -863,7 +870,18 @@ PanelWindow {
 
             // searches and accepts pairing only while this section is open; the dry run never touches the radio
             readonly property bool live: !!adapter?.enabled && !Quickshell.env("GLUE_HANDHELD_DRYRUN")
-            Binding { target: bt.adapter; property: "discovering"; value: true; when: bt.live }
+            // a search makes pairing time out and games lag; a destroyed Binding does not put the old value back
+            readonly property bool search: live && !joiner.running && !devices.some(d => d.pairing || d.state === BluetoothDeviceState.Connecting)
+            Binding { target: bt.adapter; property: "discovering"; value: bt.search; when: bt.live }
+            Component.onDestruction: if (live) { adapter.discovering = false; adapter.pairable = false; }
+            property string failed
+            Process {
+                id: joiner
+                onExited: code => {
+                    bt.failed = code ? bt.pending : "";
+                    bt.pending = "";
+                }
+            }
             Binding { target: bt.adapter; property: "pairable"; value: true; when: bt.live }
 
             contentHeight: col.height
@@ -893,7 +911,8 @@ PanelWindow {
                         readonly property var dev: modelData
                         text: dev.name || dev.address
                         detail: dev.connected ? "Connected" + (dev.batteryAvailable ? "  ·  " + Math.round(dev.battery * 100) + "%" : "")
-                            : dev.pairing ? "Pairing…" : dev.paired ? "Paired" : "Found"
+                            : dev.pairing || joiner.running && bt.pending === dev.address ? "Pairing…"
+                            : bt.failed === dev.address ? "Did not answer: hold Share and PS until it flashes, then try again" : dev.paired ? "Paired" : "Found"
                         hint: dev.connected ? "Disconnect" : dev.paired ? "Connect" : "Pair"
                         selected: dev.connected
                         onActivated: bt.use(dev)

@@ -42,9 +42,15 @@ connect)
 		[ $i -gt 20 ] && { kill $scanner 2>/dev/null; exit 1; }
 		sleep 1
 	done
-	bt --agent NoInputNoOutput pair "$addr" >/dev/null
-	bt trust "$addr" >/dev/null
+	# a running search makes the pairing time out
 	kill $scanner 2>/dev/null
+	wait $scanner 2>/dev/null
+	for i in 1 2 3; do
+		bt --agent NoInputNoOutput pair "$addr" >/dev/null
+		bt info "$addr" | grep -q "Paired: yes" && break
+		sleep 1
+	done
+	bt trust "$addr" >/dev/null
 	for i in 1 2 3; do
 		bt info "$addr" | grep -q "Connected: yes" && break
 		bt connect "$addr" >/dev/null
