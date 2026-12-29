@@ -7,6 +7,7 @@ import subprocess
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _PKG_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(_PKG_ROOT))
@@ -18,6 +19,7 @@ from glue_installer.catalog import (
 from glue_installer.plan import (
     InstallPlan, PlannedFile, Selection, resolve_plan,
 )
+from glue_installer import executor
 from glue_installer.executor import (
     ExecutorError, RunCommand, WriteTargetFile, Step,
     compile_steps, keyring_steps,
@@ -471,6 +473,41 @@ class TestKeyringSteps(unittest.TestCase):
 
     def test_pure_and_deterministic(self):
         self.assertEqual(keyring_steps(), keyring_steps())
+
+
+class TestDownloadRetry(unittest.TestCase):
+    """A dropped connection used to end the whole install."""
+
+    def _run(self, message, good_try):
+        with tempfile.TemporaryDirectory() as d:
+            stub = os.path.join(d, "basestrap")
+            with open(stub, "w") as fh:
+                fh.write(f"#!/bin/sh\necho x >> {d}/n\n"
+                         f"[ $(wc -l < {d}/n) -ge {good_try} ] && exit 0\n"
+                         f"echo '{message}'\nexit 1\n")
+            os.chmod(stub, 0o755)
+            error = None
+            with mock.patch.object(executor.time, "sleep"):
+                try:
+                    executor.execute([RunCommand(argv=[stub], description="pkgs")],
+                                     fraction=lambda *_: None)
+                except ExecutorError as exc:
+                    error = exc
+            with open(f"{d}/n") as fh:
+                return len(fh.readlines()), error
+
+    def test_download_errors_are_retried_then_succeed(self):
+        self.assertEqual(self._run("error: failed retrieving file x", 3), (3, None))
+
+    def test_gives_up_in_the_end(self):
+        n, error = self._run("error: failed retrieving file x", 99)
+        self.assertEqual(n, executor.DOWNLOAD_TRIES)
+        self.assertIsNotNone(error)
+
+    def test_other_errors_fail_at_once(self):
+        n, error = self._run("error: conflicting files", 99)
+        self.assertEqual(n, 1)
+        self.assertIsNotNone(error)
 
 
 if __name__ == "__main__":

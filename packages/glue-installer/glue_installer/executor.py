@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, List, Optional, Union
 
@@ -392,6 +393,33 @@ def step_weights(steps: List[Step]) -> List[float]:
     return [each if i in pkg else w for i, w in enumerate(base)]
 
 
+# A dropped connection must not end the install: the finished downloads stay in
+# the target's package cache, so the next basestrap goes on from there.
+DOWNLOAD_TRIES = 10
+DOWNLOAD_RETRY_WAIT = 30
+_DOWNLOAD_ERRORS = ("failed retrieving file", "failed to synchronize",
+                    "failed to retrieve some files")
+
+
+def _stream_packages(argv: List[str], out_fh, on_line: Callable[[str], None]) -> int:
+    """_stream, run again while it fails with download errors."""
+    for left in reversed(range(DOWNLOAD_TRIES)):
+        lost = []
+
+        def watch(line, lost=lost):
+            if any(e in line for e in _DOWNLOAD_ERRORS):
+                lost.append(line)
+            on_line(line)
+        code = _stream(argv, out_fh, watch)
+        if code == 0 or not lost or not left:
+            break
+        if out_fh is not None:
+            out_fh.write(f"=== download interrupted, trying again in {DOWNLOAD_RETRY_WAIT} s ===\n")
+            out_fh.flush()
+        time.sleep(DOWNLOAD_RETRY_WAIT)
+    return code
+
+
 def _stream(argv: List[str], out_fh, on_line: Callable[[str], None]) -> int:
     """Run argv with stdout+stderr piped through on_line (and into out_fh)."""
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -416,7 +444,8 @@ def _run_step(step: Step, out_fh, on_line: Optional[Callable[[str], None]] = Non
             out_fh.write(f"\n=== {step.description} ===\n")
             out_fh.flush()
         try:
-            code = _stream(step.argv, out_fh, on_line)
+            run = _stream_packages if _is_package_step(step) else _stream
+            code = run(step.argv, out_fh, on_line)
         except OSError as exc:
             raise ExecutorError(
                 f"Command could not start ({exc}): {step.description}"
