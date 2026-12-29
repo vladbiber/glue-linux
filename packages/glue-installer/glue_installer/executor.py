@@ -62,6 +62,18 @@ _INIT_SERVICE_NAMES = {
 # Pure compiler
 # ---------------------------------------------------------------------------
 
+# The live system makes its pacman master key at boot. With the clock ahead then
+# (Windows keeps local time in the RTC), that key lies in the future once
+# glue-timesync corrects the time and gpg refuses to sign with it.
+# The directory is a tmpfs mount point: empty it, do not remove it.
+_DROP_FUTURE_KEYRING = """\
+d=/etc/pacman.d/gnupg
+[ -n "$(find "$d" -type f -newermt now -print -quit 2>/dev/null)" ] || exit 0
+gpgconf --homedir "$d" --kill all
+find "$d" -mindepth 1 -delete
+"""
+
+
 def keyring_steps() -> List[Step]:
     """Host-side pacman keyring preparation; must run BEFORE basestrap.
 
@@ -80,6 +92,10 @@ def keyring_steps() -> List[Step]:
         RunCommand(
             argv=["glue-timesync", "--wait", "60", "--require"],
             description="Set the clock from the network",
+        ),
+        RunCommand(
+            argv=["sh", "-c", _DROP_FUTURE_KEYRING],
+            description="Drop a host keyring made with the clock ahead",
         ),
         RunCommand(
             argv=["pacman-key", "--init"],

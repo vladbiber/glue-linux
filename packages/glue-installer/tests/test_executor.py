@@ -1,6 +1,10 @@
 """Unit tests for glue_installer.executor's step compiler (compile_steps)."""
 
 import sys
+import time
+import tempfile
+import subprocess
+import os
 import unittest
 from pathlib import Path
 
@@ -431,14 +435,14 @@ class TestIntegration(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestKeyringSteps(unittest.TestCase):
-    def test_four_run_command_steps(self):
+    def test_five_run_command_steps(self):
         steps = keyring_steps()
-        self.assertEqual(len(steps), 4)
+        self.assertEqual(len(steps), 5)
         for s in steps:
             self.assertIsInstance(s, RunCommand)
 
     def test_init_before_populate(self):
-        steps = keyring_steps()[1:]
+        steps = keyring_steps()[2:]
         self.assertEqual(steps[0].argv, ["pacman-key", "--init"])
         self.assertEqual(
             steps[1].argv, ["pacman-key", "--populate", "artix", "cachyos"]
@@ -449,6 +453,21 @@ class TestKeyringSteps(unittest.TestCase):
         # regression: RTC in 2013 -> "key created in the future", populate fails
         self.assertEqual(keyring_steps()[0].argv,
                          ["glue-timesync", "--wait", "60", "--require"])
+
+    def test_future_keyring_dropped_and_good_one_kept(self):
+        # regression: RTC in local time (Windows) -> live master key 2 h ahead
+        script = keyring_steps()[1].argv[2]
+        for ahead, kept in ((6475, False), (-60, True)):
+            with tempfile.TemporaryDirectory() as d:
+                key = os.path.join(d, "pubring.gpg")
+                open(key, "w").close()
+                t = time.time() + ahead
+                os.utime(key, (t, t))
+                subprocess.run(
+                    ["sh", "-c", script.replace("/etc/pacman.d/gnupg", d)],
+                    check=True, capture_output=True)
+                self.assertEqual(os.path.exists(key), kept)
+                self.assertTrue(os.path.isdir(d))
 
     def test_pure_and_deterministic(self):
         self.assertEqual(keyring_steps(), keyring_steps())
