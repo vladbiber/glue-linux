@@ -127,6 +127,29 @@ class TestLauncher(_Launcher):
                          GLUE_CALAMARES_CONFIG=str(self.tmp / "nocfg"))
         self.assertEqual(r.returncode, 5)
 
+    def _run_with_stubs(self, calamares_running):
+        bin_ = self.tmp / "bin"
+        bin_.mkdir(exist_ok=True)
+        log = self.tmp / "log"
+        log.write_text("")
+        (bin_ / "pkexec").write_text(f'#!/bin/sh\necho "$1 $2" >> {log}\n')
+        (bin_ / "pgrep").write_text(f"#!/bin/sh\nexit {0 if calamares_running else 1}\n")
+        for f in bin_.iterdir():
+            f.chmod(0o755)
+        cfg = self.tmp / "cfg"
+        (cfg / "modules").mkdir(parents=True, exist_ok=True)
+        (cfg / "settings.conf").write_text("sequence: []\n")
+        r = self.run_gui(GLUE_INSTALL_DRYRUN=None, GLUE_CALAMARES_CONFIG=str(cfg),
+                         GLUE_EFI_DIR=str(self.tmp),
+                         PATH=f"{bin_}:{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return [line.split()[0] for line in log.read_text().splitlines() if line.split()]
+
+    def test_leftovers_released_before_calamares_starts(self):
+        # regression: after a failed install only Manual partitioning was offered
+        self.assertEqual(self._run_with_stubs(False)[0], "sh")
+        self.assertEqual(self._run_with_stubs(True)[0], "env")
+
     def test_no_artix_in_messages(self):
         results = [
             self.run_gui(GLUE_LIVE_MARKER=str(self.tmp / "missing")),

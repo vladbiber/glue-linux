@@ -85,4 +85,16 @@ if [ "${GLUE_INSTALL_DRYRUN:-}" = 1 ]; then
     exit 0
 fi
 
+# a failed earlier try keeps its target mounted and its swap on, and Calamares
+# then hides Erase disk; never while another installer is running
+if ! pgrep -x calamares >/dev/null 2>&1; then
+    # shellcheck disable=SC2016 # expands in the root shell
+    pkexec sh -c '
+        for root in /tmp/calamares-root-*; do
+            [ ! -d "$root" ] || umount -R -l "$root"
+        done
+        awk "\$1 ~ /^\/dev\// && \$1 !~ /zram/ { print \$1 }" /proc/swaps | xargs -r swapoff
+    ' 2>/dev/null
+fi
+
 exec pkexec env "$@" calamares -c "$config_dir"
